@@ -158,7 +158,7 @@ export async function readNuvemshopCatalog(config: CatalogReaderConfig, dependen
   first.search = new URLSearchParams({ page: '1', per_page: String(settings.pageSize),
     // The live v1 endpoint adds visibility to sparse fieldsets containing published.
     // Request it explicitly so pagination retains an exact, bounded fieldset.
-    fields: 'id,attributes,variants,published,updated_at,visibility,price,promotional_price', sort_by: 'created-at-ascending' }).toString();
+    fields: 'id,attributes,variants,published,updated_at,visibility', sort_by: 'created-at-ascending' }).toString();
   let url = first.href;
 
   for (let page = 1; page <= settings.maxPages; page++) {
