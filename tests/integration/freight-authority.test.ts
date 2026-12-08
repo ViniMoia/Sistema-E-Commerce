@@ -47,6 +47,15 @@ function provider(calculateQuotes: IFreightProvider['calculateQuotes']): IFreigh
 }
 
 describe('WF-11 / LA-031, LA-008: persisted freight authority', () => {
+  it('preserva base de frete na condição 2 e cobra condição 1 no PIX manual', async () => {
+    const f = await fixture();
+    await prisma.product.update({ where: { id: f.product.id }, data: { price: '97.99', pixPrice: '89.99', priceAuthority: 'ERP_SHEET', catalogVersion: { increment: 1 } } });
+    const quoted = await f.quote();
+    expect(quoted.merchandiseSubtotal).toBe('97.99');
+    const created = await f.purchase(quoted.options[0].freightQuoteToken!);
+    expect(created.order.subtotal).toBe(89.99);
+    expect(created.order.shippingCost).toBe(15);
+  });
   it('catalog prices and dimensions override input; accepted snapshot defeats forged free shipping', async () => {
     const f = await fixture();
     const result = await f.engine.calculate({ ...f.params, items: [{ ...f.items[0], price: 1, weightInGrams: 1 } as typeof f.items[0]] });

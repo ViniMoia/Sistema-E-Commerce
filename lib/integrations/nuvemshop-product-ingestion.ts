@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { CommerceLocks } from '@/lib/commerce/locks';
 import { logger } from '@/lib/logger';
+import { money } from '@/lib/product-pricing';
+import { createHash } from 'node:crypto';
 import {
   defaultNuvemshopProductReader,
   type NuvemshopProductReaderCaller,
@@ -60,6 +62,7 @@ export const nuvemshopCanonicalProductSchema = z.object({
     barcode: z.string().nullable().optional(),
     price: z.union([z.number(), z.string()]).nullable().optional(),
     promotional_price: z.union([z.number(), z.string()]).nullable().optional(),
+    compare_at_price: z.union([z.number(), z.string()]).nullable().optional(),
     stock: z.number().int().nullable().optional(),
     stock_management: z.boolean().default(true),
     weight: z.union([z.number(), z.string()]).nullable().optional(),
@@ -177,48 +180,15 @@ export function calculateFreightDimensions(
  * Resolução determinística de preços duplos (Cartão em destaque vs. PIX à vista).
  * Captura regular/promotional de variantes ou calcula o PIX através do desconto da loja.
  */
-export function resolveNuvemshopDualPrices(
-  remote: NuvemshopCanonicalProduct,
-  storePixDiscountPct = 5
-): { cardPrice: number; pixPrice: number } {
-  const baseRegular = parseFloat(String(remote.price || 0));
-  const basePromo = parseFloat(String(remote.promotional_price || 0));
-
-  const regularCandidates = remote.variants
-    .map(v => parseFloat(String(v.price || baseRegular || 0)))
-    .filter(p => Number.isFinite(p) && p > 0);
-
-  const promoCandidates = remote.variants
-    .map(v => parseFloat(String(v.promotional_price || basePromo || 0)))
-    .filter(p => Number.isFinite(p) && p > 0);
-
-  const lowestRegular = regularCandidates.length > 0
-    ? Math.min(...regularCandidates)
-    : (Number.isFinite(baseRegular) && baseRegular > 0 ? baseRegular : 0);
-
-  const lowestPromo = promoCandidates.length > 0
-    ? Math.min(...promoCandidates)
-    : (Number.isFinite(basePromo) && basePromo > 0 ? basePromo : 0);
-
-  // Caso 1: A Nuvemshop enviou ambos os preços e promo < regular
-  if (lowestRegular > 0 && lowestPromo > 0 && lowestPromo < lowestRegular) {
-    return {
-      cardPrice: Number(lowestRegular.toFixed(2)),
-      pixPrice: Number(lowestPromo.toFixed(2)),
-    };
+export function resolveNuvemshopDualPrices(remote: NuvemshopCanonicalProduct, _storePixDiscountPct = 5): { cardPrice: number; pixPrice: null } {
+  // A sale/compare price is not evidence of a PIX-only condition.
+  const prices = new Set<string>();
+  for (const variant of remote.variants) {
+    try { prices.add(money(variant.price ?? remote.price ?? 0)); }
+    catch { return { cardPrice: 0, pixPrice: null }; }
   }
-
-  // Caso 2: Apenas um preço veio preenchido -> usa como Cartão e deriva PIX pelo desconto da Loja
-  const effectiveCardPrice = lowestRegular > 0 ? lowestRegular : lowestPromo;
-  if (effectiveCardPrice <= 0) return { cardPrice: 0, pixPrice: 0 };
-
-  const factor = (100 - Math.min(99, Math.max(0, storePixDiscountPct))) / 100;
-  const computedPixPrice = Math.round(effectiveCardPrice * factor * 100) / 100;
-
-  return {
-    cardPrice: Number(effectiveCardPrice.toFixed(2)),
-    pixPrice: Number(computedPixPrice.toFixed(2)),
-  };
+  if (prices.size !== 1) return { cardPrice: 0, pixPrice: null };
+  return { cardPrice: Number([...prices][0]), pixPrice: null };
 }
 
 const tenantAdminCache = new Map<string, { userId: string; expiresAt: number }>();
@@ -260,41 +230,23 @@ export async function resolveStoreTenant(
   storeId: string,
   configuredStoreId?: string
 ): Promise<{ id: string; nuvemshopStoreId: string | null; pixDiscountPct?: Prisma.Decimal | null }> {
-  const matched = await tx.loja.findFirst({
+  if (configuredStoreId && storeId !== configuredStoreId) throw new Error('NUVEMSHOP_STORE_MISMATCH');
+  const matches = await tx.loja.findMany({
     where: { nuvemshopStoreId: storeId },
     select: { id: true, nuvemshopStoreId: true, pixDiscountPct: true },
-  });
-  if (matched) return matched;
-
-  const activeLojas = await tx.loja.findMany({
     take: 2,
-    select: { id: true, nuvemshopStoreId: true, pixDiscountPct: true },
   });
-
-  if (activeLojas.length === 1) {
-    const loja = activeLojas[0];
-    if (!loja.nuvemshopStoreId) {
-      await tx.loja.update({
-        where: { id: loja.id },
-        data: { nuvemshopStoreId: storeId },
-      });
-    }
-    return { id: loja.id, nuvemshopStoreId: storeId, pixDiscountPct: loja.pixDiscountPct };
-  }
-
-  if (configuredStoreId && storeId === configuredStoreId && activeLojas.length > 0) {
-    return activeLojas[0];
-  }
-
-  throw new Error(`TENANT_NOT_RESOLVED_FOR_STORE:${storeId}`);
+  if (matches.length === 1) return matches[0];
+  throw new Error('NUVEMSHOP_TENANT_NOT_BOUND');
 }
 
 export async function retireProductCascade(
   tx: Prisma.TransactionClient,
-  remoteProductId: string
+  remoteProductId: string,
+  lojaID?: string
 ): Promise<{ status: 'RETIRED' | 'NOT_FOUND'; productId?: string }> {
-  const product = await tx.product.findFirst({
-    where: { nuvemshopProductId: remoteProductId },
+  let product = await tx.product.findFirst({
+    where: { nuvemshopProductId: remoteProductId, ...(lojaID ? { lojaID } : {}) },
     include: { productVariants: true },
   });
 
@@ -305,6 +257,9 @@ export async function retireProductCascade(
   const now = new Date();
   const locks = new CommerceLocks(tx);
   await locks.acquire('product', [product.id]);
+  product = await tx.product.findFirst({ where: { id: product.id, ...(lojaID ? { lojaID } : {}) },
+    include: { productVariants: true } });
+  if (!product) return { status: 'NOT_FOUND' };
 
   const variantIds = product.productVariants.map(v => v.id);
   if (variantIds.length > 0) {
@@ -418,12 +373,14 @@ export async function reconcileCategoriesAndTags(
 export interface IngestProductPayload {
   storeId: string;
   productId: string;
+  generation?: number;
   event: 'product/created' | 'product/updated' | 'product/deleted' | string;
 }
 
 export interface IngestProductOptions {
   caller?: NuvemshopProductReaderCaller;
   expectedStoreId?: string;
+  guard?: (tx: Prisma.TransactionClient) => Promise<void>;
 }
 
 export interface IngestProductResult {
@@ -431,6 +388,28 @@ export interface IngestProductResult {
   productId?: string;
   reason?: string;
   isQuarantine?: boolean;
+}
+
+async function catalogGenerationCurrent(tx: Prisma.TransactionClient, payload: IngestProductPayload, lojaID: string) {
+  if (!tx.catalogSyncState) return true;
+  const states = await tx.$queryRaw<Array<{ requestedGeneration: number; appliedGeneration: number }>>`
+    SELECT "requestedGeneration", "appliedGeneration" FROM "CatalogSyncState"
+    WHERE "lojaID" = ${lojaID} AND "remoteProductId" = ${payload.productId} FOR UPDATE`;
+  const state = states[0];
+  return (!state && payload.generation === undefined) || (!!state && Number.isInteger(payload.generation) &&
+    payload.generation === state.requestedGeneration &&
+    state.appliedGeneration < payload.generation);
+}
+
+async function finishCatalogGeneration(tx: Prisma.TransactionClient, payload: IngestProductPayload, lojaID: string,
+  validPrice = true, divergence = false) {
+  if (!tx.catalogSyncState || !Number.isInteger(payload.generation)) return;
+  await tx.catalogSyncState.update({
+    where: { lojaID_remoteProductId: { lojaID, remoteProductId: payload.productId } },
+    data: { appliedGeneration: payload.generation, lastAttemptAt: new Date(),
+      ...(validPrice ? { lastCheckedAt: new Date(), lastErrorCode: divergence ? 'REMOTE_PRICE_DIVERGENCE' : null }
+        : { lastErrorCode: 'REMOTE_PRICE_REVIEW' }) },
+  });
 }
 
 /**
@@ -445,10 +424,18 @@ export async function ingestProductFromNuvemshop(
   const accessToken = process.env.NUVEMSHOP_ACCESS_TOKEN;
   const userAgent = process.env.NUVEMSHOP_USER_AGENT;
 
+  if (!configuredStoreId || payload.storeId !== configuredStoreId) throw new Error('NUVEMSHOP_STORE_MISMATCH');
+
   // 1. Handle deletion cascade immediately
   if (payload.event === 'product/deleted') {
     return await prisma.$transaction(async tx => {
-      const retireResult = await retireProductCascade(tx, payload.productId);
+      await options.guard?.(tx);
+      const tenants = await tx.loja.findMany({ where: { nuvemshopStoreId: payload.storeId }, select: { id: true }, take: 2 });
+      if (tenants.length !== 1) throw new Error('NUVEMSHOP_TENANT_NOT_BOUND');
+      const tenant = tenants[0];
+      if (!await catalogGenerationCurrent(tx, payload, tenant.id)) return { status: 'SKIPPED', reason: 'CATALOG_GENERATION_STALE' } as IngestProductResult;
+      const retireResult = await retireProductCascade(tx, payload.productId, tenant.id);
+      await finishCatalogGeneration(tx, payload, tenant.id);
       return {
         status: retireResult.status,
         productId: retireResult.productId,
@@ -460,6 +447,17 @@ export async function ingestProductFromNuvemshop(
     return { status: 'SKIPPED', reason: 'NUVEMSHOP_CREDENTIALS_MISSING' };
   }
 
+  const observationTenant = Number.isInteger(payload.generation) && prisma.catalogSyncState
+    ? await prisma.loja.findMany({ where: { nuvemshopStoreId: payload.storeId }, select: { id: true }, take: 2 }) : null;
+  if (observationTenant && observationTenant.length !== 1) throw new Error('NUVEMSHOP_TENANT_NOT_BOUND');
+  const recordAttempt = async (errorCode: string | null) => {
+    if (!observationTenant?.length) return;
+    await prisma.catalogSyncState.updateMany({ where: { lojaID: observationTenant[0].id,
+      remoteProductId: payload.productId, requestedGeneration: payload.generation },
+      data: { lastAttemptAt: new Date(), lastErrorCode: errorCode } });
+  };
+  await recordAttempt(null);
+
   // 2. Fetch remote canonical product outside transaction
   const remoteResponse = await caller.getProduct(
     payload.storeId || configuredStoreId,
@@ -469,6 +467,7 @@ export async function ingestProductFromNuvemshop(
   );
 
   if (!remoteResponse.success || !remoteResponse.data) {
+    await recordAttempt('REMOTE_READ_FAILED');
     logger.warn('Falha na leitura canônica de produto Nuvemshop.', {
       action: 'NUVEMSHOP_CANONICAL_PRODUCT_READ_FAILED',
       productId: payload.productId,
@@ -483,6 +482,7 @@ export async function ingestProductFromNuvemshop(
 
   const parsed = nuvemshopCanonicalProductSchema.safeParse(remoteResponse.data);
   if (!parsed.success) {
+    await recordAttempt('REMOTE_SCHEMA_INVALID');
     logger.error('Payload canônico inválido da Nuvemshop.', new Error('INVALID_CANONICAL_SCHEMA'), {
       action: 'NUVEMSHOP_SCHEMA_VALIDATION_FAILED',
       productId: payload.productId,
@@ -494,8 +494,13 @@ export async function ingestProductFromNuvemshop(
 
   // 3. Transactional Ingestion Phase
   return await prisma.$transaction(async tx => {
-    const tenant = await resolveStoreTenant(tx, payload.storeId, configuredStoreId);
+    await options.guard?.(tx);
+    if (payload.storeId !== configuredStoreId || remote.id !== payload.productId) throw new Error('NUVEMSHOP_STORE_MISMATCH');
+    const tenants = await tx.loja.findMany({ where: { nuvemshopStoreId: payload.storeId }, select: { id: true, nuvemshopStoreId: true, pixDiscountPct: true }, take: 2 });
+    if (tenants.length !== 1) throw new Error('NUVEMSHOP_TENANT_NOT_BOUND');
+    const tenant = tenants[0];
     const lojaID = tenant.id;
+    if (!await catalogGenerationCurrent(tx, payload, lojaID)) return { status: 'SKIPPED', reason: 'CATALOG_GENERATION_STALE' } as IngestProductResult;
     const adminUserId = await getTenantAdminId(tx, lojaID);
 
     // Calculate Freight Dimensions
@@ -510,12 +515,16 @@ export async function ingestProductFromNuvemshop(
     );
 
     // Resolve Dual Prices (Card Price vs PIX Price)
-    const storePixDiscount = tenant.pixDiscountPct ? Number(tenant.pixDiscountPct) : 5;
-    const { cardPrice, pixPrice } = resolveNuvemshopDualPrices(remote, storePixDiscount);
+    const { cardPrice } = resolveNuvemshopDualPrices(remote);
+    const remotePriceValid = cardPrice > 0.01 && remote.variants.every(variant => {
+      const promo = variant.promotional_price ?? remote.promotional_price;
+      const compare = variant.compare_at_price;
+      return (promo == null || Number(promo) === cardPrice) && (compare == null || Number(compare) === cardPrice);
+    });
 
     // Check Status Gate & Quarantine
-    const isQuarantine =
-      cardPrice <= 0 ||
+    let isQuarantine =
+      !remotePriceValid ||
       remote.name.length < 2 ||
       remote.visibility !== 'visible' ||
       !remote.published;
@@ -525,13 +534,26 @@ export async function ingestProductFromNuvemshop(
     const galleryUrls = remote.images.slice(1).map(img => img.src);
 
     // Default stockBuffer = 1 for omnichannel protection, 0 if in quarantine
-    const stockBuffer = isQuarantine ? 0 : 1;
+    let stockBuffer = isQuarantine ? 0 : 1;
 
     // Check if Product already exists by nuvemshopProductId
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`nuvemshop-product:${lojaID}:${remote.id}`}, 0))::text AS locked`;
     let product = await tx.product.findFirst({
       where: { nuvemshopProductId: remote.id, lojaID },
       include: { productVariants: true },
     });
+
+    const locks = new CommerceLocks(tx);
+    if (product) {
+      await locks.acquire('product', [product.id]);
+      const lockedProduct = await tx.product.findFirst({ where: { id: product.id, lojaID }, include: { productVariants: true } });
+      if (!lockedProduct) throw new Error('NUVEMSHOP_PRODUCT_CHANGED');
+      product = lockedProduct;
+      if (!remotePriceValid && product.priceAuthority !== 'NUVEMSHOP_SINGLE' && product.price.gt(0)) {
+        isQuarantine = remote.name.length < 2 || remote.visibility !== 'visible' || !remote.published;
+        stockBuffer = isQuarantine ? 0 : 1;
+      }
+    }
 
     const isNew = !product;
 
@@ -542,10 +564,14 @@ export async function ingestProductFromNuvemshop(
           name: remote.name,
           description: safeDescription,
           price: new Prisma.Decimal(cardPrice.toFixed(2)),
-          pixPrice: new Prisma.Decimal(pixPrice.toFixed(2)),
+          pixPrice: null,
+          priceAuthority: remotePriceValid ? 'NUVEMSHOP_SINGLE' : 'LEGACY_UNCLASSIFIED',
+          lastPriceAppliedAt: remotePriceValid ? new Date() : null,
+          ...(remotePriceValid ? { lastRemotePriceCheckedAt: new Date() } : {}),
           stock: 0, // will be updated from variants
           stockBuffer,
           sku: firstVariant?.sku || null,
+          barcode: remote.variants.length === 1 ? firstVariant?.barcode || null : null,
           nuvemshopProductId: remote.id,
           imageUrl,
           galleryUrls,
@@ -567,10 +593,13 @@ export async function ingestProductFromNuvemshop(
         data: {
           name: remote.name,
           description: safeDescription,
-          price: new Prisma.Decimal(cardPrice.toFixed(2)),
-          pixPrice: new Prisma.Decimal(pixPrice.toFixed(2)),
+          ...(product.priceAuthority === 'NUVEMSHOP_SINGLE' && remotePriceValid ? {
+            price: new Prisma.Decimal(cardPrice.toFixed(2)), pixPrice: null, lastPriceAppliedAt: new Date(),
+          } : {}),
+          ...(remotePriceValid ? { lastRemotePriceCheckedAt: new Date() } : {}),
           stockBuffer,
-          sku: firstVariant?.sku || product.sku,
+          sku: product.sku || firstVariant?.sku || null,
+          barcode: remote.variants.length === 1 ? firstVariant?.barcode || product.barcode || null : null,
           imageUrl,
           galleryUrls,
           weightInGrams: freight.weightInGrams,
@@ -585,7 +614,17 @@ export async function ingestProductFromNuvemshop(
       });
     }
 
-    const locks = new CommerceLocks(tx);
+    const priceDivergence = !isNew && remotePriceValid && product.priceAuthority !== 'NUVEMSHOP_SINGLE' &&
+      !product.price.equals(cardPrice) && !product.pixPrice?.equals(cardPrice);
+    if (priceDivergence) {
+      const observation = createHash('sha256').update(`${lojaID}:${product.id}:${cardPrice.toFixed(2)}`).digest('hex');
+      await tx.auditLog.createMany({ data: [{
+        action: 'NUVEMSHOP_PRICE_DIVERGENCE', entity: 'Product', entityId: product.id,
+        actorId: adminUserId, effectKey: `remote-price:${observation}`,
+        metadata: { lojaID, remoteProductId: remote.id, remotePrice: cardPrice.toFixed(2), authority: product.priceAuthority },
+      }], skipDuplicates: true });
+    }
+
     await locks.acquire('product', [product.id]);
 
     // Handle Variants Reconcilation
@@ -702,6 +741,8 @@ export async function ingestProductFromNuvemshop(
       freight.isSpecialFreight,
       isQuarantine
     );
+
+    await finishCatalogGeneration(tx, payload, lojaID, remotePriceValid, priceDivergence);
 
     return {
       status: isQuarantine ? 'QUARANTINE' : (isNew ? 'INGESTED' : 'UPDATED'),

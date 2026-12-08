@@ -11,6 +11,13 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+enum ProductPriceAuthority {
+  LEGACY_UNCLASSIFIED
+  NUVEMSHOP_SINGLE
+  ERP_SHEET
+  MANUAL
+}
+
 model Loja {
   id                   String    @id @default(uuid())
   name                 String
@@ -22,6 +29,9 @@ model Loja {
   user                 User[]
   orders               Order[]
   products             Product[]
+  priceImports         PriceImport[]
+  catalogSyncStates    CatalogSyncState[]
+  catalogReconciliationCursor CatalogReconciliationCursor?
   brands               Brand[]
   categoryTags         CategoryTag[]
   primaryColor         String?   @default("#DDAF02")
@@ -74,6 +84,7 @@ model Loja {
 
 model User {
   id                 String               @id @default(uuid())
+  priceImports       PriceImport[]
   name               String               @db.VarChar(150)
   email              String               @db.VarChar(255)
   password           String               @db.VarChar(255)
@@ -143,12 +154,16 @@ model Product {
   description         String
   price               Decimal           @db.Decimal(10, 2)
   pixPrice            Decimal?          @db.Decimal(10, 2)
+  priceAuthority      ProductPriceAuthority @default(LEGACY_UNCLASSIFIED)
+  lastPriceAppliedAt  DateTime?
+  lastRemotePriceCheckedAt DateTime?
   isFeaturedHero      Boolean           @default(false)
   heroBannerUrl       String?
   imageUrl            String
   galleryUrls         String[]          @default([])
   stock               Int
   sku                 String?
+  barcode             String?
   nuvemshopProductId  String?
   stockBuffer         Int               @default(1)
   // Dimensões e Peso para Cálculo de Frete
@@ -179,12 +194,57 @@ model Product {
 
   @@index([lojaID])
   @@index([lojaID, sku])
+  @@index([lojaID, barcode])
   @@index([lojaID, brandID])
   @@index([nuvemshopProductId])
   @@index([createdAt])
   @@index([lojaID, createdAt])
   @@index([lojaID, stock])
   @@unique([id, lojaID])
+}
+
+model PriceImport {
+  id          String   @id @default(uuid())
+  lojaID      String
+  loja        Loja     @relation(fields: [lojaID], references: [id], onDelete: Restrict)
+  actorId     String
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  fileHash    String   @db.VarChar(64)
+  planHash    String   @db.VarChar(64)
+  plan        Json
+  status      String   @default("RUNNING") @db.VarChar(24)
+  nextChunk   Int      @default(0)
+  chunkCount  Int
+  changed     Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([lojaID, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model CatalogSyncState {
+  lojaID              String
+  loja                Loja     @relation(fields: [lojaID], references: [id], onDelete: Cascade)
+  remoteProductId     String
+  requestedGeneration Int      @default(0)
+  appliedGeneration   Int      @default(0)
+  lastAttemptAt       DateTime?
+  lastCheckedAt       DateTime?
+  lastErrorCode       String?  @db.VarChar(64)
+  updatedAt           DateTime @updatedAt
+
+  @@id([lojaID, remoteProductId])
+  @@index([lojaID, updatedAt])
+}
+
+model CatalogReconciliationCursor {
+  lojaID              String   @id
+  loja                Loja     @relation(fields: [lojaID], references: [id], onDelete: Cascade)
+  lastRemoteProductId String?
+  completedCycles     Int      @default(0)
+  lastScanAt          DateTime?
+  updatedAt           DateTime @updatedAt
 }
 
 model ProductVariants {

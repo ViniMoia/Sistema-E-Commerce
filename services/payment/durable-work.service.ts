@@ -34,13 +34,20 @@ export async function claimPaymentInboxEvent(target: PaymentInboxTarget) {
   return { owner, ids };
 }
 
-export async function claimWork(table: WorkTable, limit: number) {
+export async function claimWork(table: WorkTable, limit: number, scope: 'all' | 'payment' | 'catalog' = 'all', catalogStoreId?: string) {
   const owner = randomUUID();
   const ids = await prisma.$transaction(async tx => {
     // The table name is a closed server-side union, never user input.
+    const catalogFilter = table === 'CommerceOutbox'
+      ? scope === 'catalog' ? `AND "commandType"='NUVEMSHOP_PRODUCT_INGEST'`
+        : scope === 'payment' ? `AND "commandType"<>'NUVEMSHOP_PRODUCT_INGEST'` : ''
+      : '';
+    const storeFilter = table === 'CommerceOutbox' && scope === 'catalog' && catalogStoreId
+      ? `AND payload->>'storeId'=$2` : '';
     const claimed = await tx.$queryRawUnsafe<Array<{ id: string }>>(`SELECT id FROM "${table}"
-      WHERE (status='READY' AND "nextAttemptAt"<=clock_timestamp()) OR (status='LEASED' AND "leaseExpiresAt"<=clock_timestamp())
-      ORDER BY "nextAttemptAt",id FOR UPDATE SKIP LOCKED LIMIT $1`, limit);
+      WHERE ((status='READY' AND "nextAttemptAt"<=clock_timestamp()) OR (status='LEASED' AND "leaseExpiresAt"<=clock_timestamp()))
+      ${catalogFilter} ${storeFilter} ORDER BY "nextAttemptAt",id FOR UPDATE SKIP LOCKED LIMIT $1`,
+      ...(storeFilter ? [limit, catalogStoreId] : [limit]));
     for (const row of claimed) await tx.$executeRawUnsafe(`UPDATE "${table}" SET status='LEASED', "leaseOwner"=$1,
       "leaseExpiresAt"=clock_timestamp()+interval '10 minutes', attempts=attempts+1 WHERE id=$2`, owner, row.id);
     return claimed.map(r => r.id);

@@ -103,11 +103,7 @@ export async function receiveNuvemshopWebhook(
       select: { id: true },
     });
 
-    if (existing) {
-      return { isDuplicate: true };
-    }
-
-    await tx.paymentWebhookEvent.create({
+    if (!existing) await tx.paymentWebhookEvent.create({
       data: {
         eventId,
         provider,
@@ -118,7 +114,17 @@ export async function receiveNuvemshopWebhook(
 
     const PRODUCT_EVENTS = ['product/created', 'product/updated', 'product/deleted'];
     if (PRODUCT_EVENTS.includes(payload.event) && tx.commerceOutbox) {
-      const effectKey = `nuvemshop-product-ingest:${payload.store_id}:${payload.id}:${bodyDigest.slice(0, 16)}`;
+      const tenants = await tx.loja.findMany({ where: { nuvemshopStoreId: payload.store_id }, select: { id: true }, take: 2 });
+      if (tenants.length !== 1) throw new Error('NUVEMSHOP_TENANT_NOT_BOUND');
+      const tenant = tenants[0];
+      const state = tx.catalogSyncState ? await tx.catalogSyncState.upsert({
+        where: { lojaID_remoteProductId: { lojaID: tenant.id, remoteProductId: payload.id } },
+        create: { lojaID: tenant.id, remoteProductId: payload.id, requestedGeneration: 1 },
+        update: { requestedGeneration: { increment: 1 } },
+      }) : null;
+      const effectKey = state
+        ? `nuvemshop-product-ingest:${payload.store_id}:${payload.id}:${state.requestedGeneration}`
+        : `nuvemshop-product-ingest:${payload.store_id}:${payload.id}:${bodyDigest.slice(0, 16)}`;
       await tx.commerceOutbox.upsert({
         where: { effectKey },
         create: {
@@ -129,6 +135,7 @@ export async function receiveNuvemshopWebhook(
             schemaVersion: 1,
             storeId: payload.store_id,
             productId: payload.id,
+            generation: state?.requestedGeneration,
             event: payload.event,
             receivedAt: new Date().toISOString(),
           },
@@ -137,7 +144,7 @@ export async function receiveNuvemshopWebhook(
       });
     }
 
-    return { isDuplicate: false };
+    return { isDuplicate: !!existing };
   });
 
   return {

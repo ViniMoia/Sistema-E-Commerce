@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import prisma from '@/lib/prisma';
+import { Prisma } from '@prisma/client';
 import {
   ingestProductFromNuvemshop,
   calculateFreightDimensions,
@@ -174,6 +175,7 @@ describe('Nuvemshop Product Ingestion - Ciclo de Vida e Regras de Negócio', () 
 
     vi.mocked(prisma.loja.findFirst).mockResolvedValue(mockLoja as never);
     vi.mocked(prisma.loja.findMany).mockResolvedValue([mockLoja] as never);
+    vi.mocked(prisma.loja.findMany).mockResolvedValue([mockLoja] as never);
     vi.mocked(prisma.user.findFirst).mockResolvedValue(mockAdminUser as never);
     vi.mocked(prisma.categoryTag.findFirst).mockResolvedValue(null);
     vi.mocked(prisma.categoryTag.create).mockResolvedValue({ id: 'tag-1', slug: 'cosmeticos' } as never);
@@ -286,6 +288,7 @@ describe('Nuvemshop Product Ingestion - Ciclo de Vida e Regras de Negócio', () 
       nuvemshopProductId: '8833',
       stock: 5,
       catalogVersion: 1,
+      price: new Prisma.Decimal('99.00'), pixPrice: null, priceAuthority: 'NUVEMSHOP_SINGLE',
       productVariants: [
         {
           id: 'v-neutral-id',
@@ -354,6 +357,7 @@ describe('Nuvemshop Product Ingestion - Ciclo de Vida e Regras de Negócio', () 
       nuvemshopProductId: '8844',
       stock: 0,
       retiredAt: new Date('2026-01-01'),
+      price: new Prisma.Decimal('49.90'), pixPrice: null, priceAuthority: 'NUVEMSHOP_SINGLE',
       productVariants: [
         {
           id: 'var-retired',
@@ -485,6 +489,7 @@ describe('Worker Outbox - Integração do Comando NUVEMSHOP_PRODUCT_INGEST', () 
 
     vi.mocked(prisma.loja.findFirst).mockResolvedValue(mockLoja as never);
     vi.mocked(prisma.loja.findMany).mockResolvedValue([mockLoja] as never);
+    vi.mocked(prisma.loja.findMany).mockResolvedValue([mockLoja] as never);
     vi.mocked(prisma.user.findFirst).mockResolvedValue(mockAdminUser as never);
     vi.mocked(prisma.product.findFirst).mockResolvedValue(null);
     vi.mocked(prisma.product.create).mockResolvedValue({
@@ -501,7 +506,7 @@ describe('Worker Outbox - Integração do Comando NUVEMSHOP_PRODUCT_INGEST', () 
   });
 
   describe('resolveNuvemshopDualPrices', () => {
-    it('retorna cardPrice e pixPrice quando ambos vem preenchidos e promo < regular', () => {
+    it('não interpreta preço promocional como condição exclusiva de PIX', () => {
       const parsed = nuvemshopCanonicalProductSchema.parse({
         id: '101',
         name: 'Produto Teste Precos Duplos',
@@ -512,10 +517,10 @@ describe('Worker Outbox - Integração do Comando NUVEMSHOP_PRODUCT_INGEST', () 
 
       const result = resolveNuvemshopDualPrices(parsed, 5);
       expect(result.cardPrice).toBe(54.99);
-      expect(result.pixPrice).toBe(49.99);
+      expect(result.pixPrice).toBeNull();
     });
 
-    it('deriva pixPrice aplicando o desconto da loja quando apenas um preco esta presente', () => {
+    it('mantém preço único sem derivar desconto da loja', () => {
       const parsed = nuvemshopCanonicalProductSchema.parse({
         id: '102',
         name: 'Produto Preco Unico',
@@ -525,10 +530,10 @@ describe('Worker Outbox - Integração do Comando NUVEMSHOP_PRODUCT_INGEST', () 
 
       const result = resolveNuvemshopDualPrices(parsed, 10);
       expect(result.cardPrice).toBe(100.00);
-      expect(result.pixPrice).toBe(90.00);
+      expect(result.pixPrice).toBeNull();
     });
 
-    it('encontra os menores precos validos entre multiplas variantes', () => {
+    it('bloqueia variantes com preços heterogêneos', () => {
       const parsed = nuvemshopCanonicalProductSchema.parse({
         id: '103',
         name: 'Produto Multiplas Variantes',
@@ -540,11 +545,11 @@ describe('Worker Outbox - Integração do Comando NUVEMSHOP_PRODUCT_INGEST', () 
       });
 
       const result = resolveNuvemshopDualPrices(parsed, 5);
-      expect(result.cardPrice).toBe(70.00);
-      expect(result.pixPrice).toBe(60.00);
+      expect(result.cardPrice).toBe(0);
+      expect(result.pixPrice).toBeNull();
     });
 
-    it('retorna 0 e 0 quando nenhum preco valido e fornecido', () => {
+    it('retorna preço inválido quando nenhum preço é fornecido', () => {
       const parsed = nuvemshopCanonicalProductSchema.parse({
         id: '104',
         name: 'Produto Gratuito ou Invalido',
@@ -553,7 +558,7 @@ describe('Worker Outbox - Integração do Comando NUVEMSHOP_PRODUCT_INGEST', () 
 
       const result = resolveNuvemshopDualPrices(parsed, 5);
       expect(result.cardPrice).toBe(0);
-      expect(result.pixPrice).toBe(0);
+      expect(result.pixPrice).toBeNull();
     });
   });
 });

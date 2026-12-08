@@ -23,9 +23,11 @@ export async function drainPaymentOutbox(
   limit = 10,
   send = emailService.sendEmail,
   nuvemshopCaller?: NuvemshopOrderSyncCaller,
-  nuvemshopProductCaller?: NuvemshopProductReaderCaller
+  nuvemshopProductCaller?: NuvemshopProductReaderCaller,
+  scope: 'payment' | 'catalog' = 'payment'
 ) {
-  const batch = await claimWork('CommerceOutbox', Math.max(1, Math.min(50, Math.trunc(limit))));
+  const batch = await claimWork('CommerceOutbox', Math.max(1, Math.min(50, Math.trunc(limit))), scope,
+    scope === 'catalog' ? process.env.NUVEMSHOP_STORE_ID : undefined);
   const summary = { claimed: batch.ids.length, completed: 0, retried: 0, review: 0 };
   for (const id of batch.ids) {
     try {
@@ -91,7 +93,8 @@ export async function drainPaymentOutbox(
       }
       if (entry.commandType === 'NUVEMSHOP_PRODUCT_INGEST') {
         const payload = entry.payload as unknown as IngestProductPayload;
-        const ingestResult = await ingestProductFromNuvemshop(payload, { caller: nuvemshopProductCaller });
+        const ingestResult = await ingestProductFromNuvemshop(payload, { caller: nuvemshopProductCaller,
+          guard: tx => fenceWork(tx, 'CommerceOutbox', id, batch.owner) });
         if (
           ingestResult.status === 'INGESTED' ||
           ingestResult.status === 'UPDATED' ||
@@ -160,5 +163,5 @@ export async function drainNuvemshopOutbox(
   caller?: NuvemshopOrderSyncCaller,
   productCaller?: NuvemshopProductReaderCaller
 ) {
-  return drainPaymentOutbox(limit, emailService.sendEmail, caller, productCaller);
+  return drainPaymentOutbox(limit, emailService.sendEmail, caller, productCaller, 'catalog');
 }

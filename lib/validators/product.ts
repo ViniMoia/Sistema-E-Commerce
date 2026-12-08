@@ -49,6 +49,7 @@ export const createProductSchema = z.object({
   name: z.string().min(3, "Nome deve ter pelo menos 3 caracteres"),
   description: z.string().min(10, "Descrição deve ter pelo menos 10 caracteres"),
   price: z.number().min(0.01, "Preço deve ser maior que zero"),
+  pixPrice: z.number().positive().nullable().optional(),
   imageUrl: externalImageUrlSchema,
   galleryUrls: z.array(externalImageUrlSchema).optional().default([]),
   isFeaturedHero: z.boolean().optional().default(false),

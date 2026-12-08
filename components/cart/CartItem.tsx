@@ -13,6 +13,7 @@ interface CartItemProps {
     color: string;
     size: string;
     price: number;
+    pixPrice?: number | null;
     quantity: number;
   };
   onRemove: (variantID: string) => void;
@@ -47,6 +48,9 @@ export function CartItem({ item, onRemove, onUpdateQuantity, isLoading }: CartIt
             {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.price * item.quantity)}
           </p>
         </div>
+        {item.pixPrice && item.pixPrice < item.price && <p className="text-xs text-emerald-300">
+          PIX ou boleto: {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(item.pixPrice * item.quantity)}
+        </p>}
 
         <div className="flex justify-between items-center mt-4">
           <div className="flex items-center gap-3 bg-white/5 border border-white/10 rounded-full px-3 py-1">

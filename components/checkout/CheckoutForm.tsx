@@ -249,13 +249,18 @@ export function CheckoutForm({
       Math.round(
         items.reduce((acc, item) => {
           const effectivePrice =
-            paymentMethod === 'PIX' && typeof item.pixPrice === 'number' && item.pixPrice > 0
+            (paymentMethod === 'PIX' || paymentMethod === 'WHATSAPP_PIX' || paymentMethod === 'BOLETO') && typeof item.pixPrice === 'number' && item.pixPrice > 0 && item.pixPrice < item.price
               ? item.pixPrice
               : item.price
           return acc + effectivePrice * item.quantity
         }, 0) * 100
       ) / 100,
     [items, paymentMethod]
+  )
+
+  const baseMerchandiseCents = useMemo(
+    () => items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0),
+    [items]
   )
 
   const calculatedFreightCost = useMemo(() => {
@@ -401,7 +406,7 @@ export function CheckoutForm({
         if (!request.current()) return
         if (!res.ok) throw new Error(raw.error || 'Não foi possível cotar o frete.')
         const data = freightClientResponseSchema.parse(raw).data
-        if (Number(data.merchandiseSubtotal) !== subtotal) {
+        if (Math.round(Number(data.merchandiseSubtotal) * 100) !== baseMerchandiseCents) {
           void useCartStore.getState().fetchCart().catch(() => {})
           throw new Error('Preços alterados. Atualize o carrinho antes de continuar.')
         }
@@ -416,7 +421,7 @@ export function CheckoutForm({
       } finally { if (request.current()) setIsFetchingFreight(false) }
     }, 350)
     return () => { clearTimeout(timer); gate.invalidate() }
-  }, [lojaID, cartID, cartVersion, formData.address, formData.deliveryType, items, subtotal, freightRefresh])
+  }, [lojaID, cartID, cartVersion, formData.address, formData.deliveryType, items, baseMerchandiseCents, freightRefresh])
 
   useEffect(() => {
     if (!selectedFreight?.expiresAt) return
@@ -1325,6 +1330,8 @@ export function CheckoutForm({
               {items.map((item, idx) => {
                 const itemImg = item.imageUrl || item.image
                 const title = item.productName || item.name
+                const unitPrice = (paymentMethod === 'PIX' || paymentMethod === 'WHATSAPP_PIX' || paymentMethod === 'BOLETO') && item.pixPrice && item.pixPrice > 0 && item.pixPrice < item.price
+                  ? item.pixPrice : item.price
 
                 return (
                   <div key={idx} className="flex items-center gap-3.5 py-1">
@@ -1348,7 +1355,7 @@ export function CheckoutForm({
                       <div className="flex items-center justify-between mt-1 text-xs font-mono text-catalog-muted">
                         <span>Qtd: {item.quantity}</span>
                         <span className="text-white font-semibold">
-                          R$ {(item.price * item.quantity).toFixed(2)}
+                          R$ {(unitPrice * item.quantity).toFixed(2)}
                         </span>
                       </div>
                     </div>
@@ -1361,7 +1368,7 @@ export function CheckoutForm({
             <div className="space-y-2.5 pt-4 border-t border-catalog-gold/20 text-xs font-mono">
               <div className="flex justify-between items-center">
                 <span className="text-catalog-muted uppercase">
-                  Subtotal dos Produtos {paymentMethod === 'PIX' && items.some(i => typeof i.pixPrice === 'number' && i.pixPrice < i.price) ? '(Desconto PIX)' : '(Base)'}
+                  Subtotal dos Produtos {(paymentMethod === 'PIX' || paymentMethod === 'WHATSAPP_PIX' || paymentMethod === 'BOLETO') && items.some(i => typeof i.pixPrice === 'number' && i.pixPrice < i.price) ? '(Condição 1)' : '(Base)'}
                 </span>
                 <span className="text-white font-semibold">R$ {subtotal.toFixed(2)}</span>
               </div>

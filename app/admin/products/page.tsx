@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { SmbPriceImportPanel } from '@/components/admin/SmbPriceImportPanel';
 import { getOptimizedImageUrl } from "@/lib/utils";
 import {
   Plus,
@@ -104,6 +105,8 @@ export default function AdminProductsPage() {
           <span>Novo Produto</span>
         </Link>
       </div>
+
+      {process.env.NEXT_PUBLIC_SMB_PRICE_IMPORT_ENABLED === '1' && <SmbPriceImportPanel />}
 
       {/* Barra de Filtro e Busca Técnica */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4">

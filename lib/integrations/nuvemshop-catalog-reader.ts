@@ -8,11 +8,16 @@ const remoteId = z.union([
 const localized = z.record(z.string(), z.string());
 const productSchema = z.object({
   id: remoteId, attributes: z.array(localized), published: z.boolean(),
+  price: z.union([z.string(), z.number()]).nullable().optional(),
+  promotional_price: z.union([z.string(), z.number()]).nullable().optional(),
   visibility: z.enum(['visible', 'unlisted', 'hidden']).optional(),
   updated_at: z.string().min(1),
   variants: z.array(z.object({
     id: remoteId, product_id: remoteId, sku: z.string().nullable(),
     barcode: z.string().nullable().optional(), values: z.array(localized),
+    price: z.union([z.string(), z.number()]).nullable().optional(),
+    promotional_price: z.union([z.string(), z.number()]).nullable().optional(),
+    compare_at_price: z.union([z.string(), z.number()]).nullable().optional(),
     stock: z.number().int().nonnegative().nullable(), stock_management: z.boolean(),
   })).min(1),
 });
@@ -59,7 +64,9 @@ export interface CatalogReadResult {
   issues: CatalogTranslationIssue[];
   observations: {
     productId: string; published: boolean; visibility: 'visible' | 'unlisted' | 'hidden' | null; providerUpdatedAt: string;
-    variants: { variantId: string; stock: number | null; stockManagement: boolean }[];
+    price?: string | null; promotionalPrice?: string | null;
+    variants: { variantId: string; stock: number | null; stockManagement: boolean;
+      price?: string | null; promotionalPrice?: string | null; compareAtPrice?: string | null }[];
   }[];
   scan: { pages: number; productCount: number; requestCount: number;
     startedAt: string; completedAt: string; readComplete: true; translationComplete: boolean;
@@ -151,7 +158,7 @@ export async function readNuvemshopCatalog(config: CatalogReaderConfig, dependen
   first.search = new URLSearchParams({ page: '1', per_page: String(settings.pageSize),
     // The live v1 endpoint adds visibility to sparse fieldsets containing published.
     // Request it explicitly so pagination retains an exact, bounded fieldset.
-    fields: 'id,attributes,variants,published,updated_at,visibility', sort_by: 'created-at-ascending' }).toString();
+    fields: 'id,attributes,variants,published,updated_at,visibility,price,promotional_price', sort_by: 'created-at-ascending' }).toString();
   let url = first.href;
 
   for (let page = 1; page <= settings.maxPages; page++) {
@@ -174,7 +181,13 @@ export async function readNuvemshopCatalog(config: CatalogReaderConfig, dependen
       if (translated.issue) issues.push(translated.issue);
       else remote.products.push(translated.product!);
       observations.push({ productId: product.id, published: product.published, visibility: product.visibility ?? null, providerUpdatedAt: product.updated_at,
-        variants: product.variants.map(v => ({ variantId: v.id, stock: v.stock, stockManagement: v.stock_management })) });
+        ...(product.price !== undefined ? { price: product.price === null ? null : String(product.price) } : {}),
+        ...(product.promotional_price !== undefined ? { promotionalPrice: product.promotional_price === null ? null : String(product.promotional_price) } : {}),
+        variants: product.variants.map(v => ({ variantId: v.id, stock: v.stock, stockManagement: v.stock_management,
+          ...(v.price !== undefined ? { price: v.price === null ? null : String(v.price) } : {}),
+          ...(v.promotional_price !== undefined ? { promotionalPrice: v.promotional_price === null ? null : String(v.promotional_price) } : {}),
+          ...(v.compare_at_price !== undefined ? { compareAtPrice: v.compare_at_price === null ? null : String(v.compare_at_price) } : {}),
+        })) });
     }
     // Commas inside <URL> (for example fields=id,variants) are not link separators.
     const nextLinks = (headers.get('link') ?? '').split(/,(?=\s*<)/).filter(link => /;\s*rel\s*=\s*"?next"?(?:\s|;|$)/i.test(link));

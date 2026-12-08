@@ -26,7 +26,7 @@ function harness(...responses: Response[]) {
 const identity = () => json({ id: 123 });
 function nextLink(page: number) {
   const u = new URL('https://api.nuvemshop.com.br/v1/123/products');
-  u.search = new URLSearchParams({ page: String(page), per_page: '2', fields: 'id,attributes,variants,published,updated_at,visibility', sort_by: 'created-at-ascending' }).toString();
+  u.search = new URLSearchParams({ page: String(page), per_page: '2', fields: 'id,attributes,variants,published,updated_at,visibility,price,promotional_price', sort_by: 'created-at-ascending' }).toString();
   return `<${u.href}>; rel="next"`;
 }
 afterEach(() => vi.useRealTimers());
@@ -39,7 +39,7 @@ describe('Nuvemshop bounded GET catalog reader with synthetic responses', () => 
       json([{ ...product(12), published: false, visibility: 'unlisted' }], 3));
     const result = await read(config, deps);
     expect(result.scan).toMatchObject({ pages: 2, productCount: 3 });
-    expect(new URL(String(deps.fetch.mock.calls[1][0])).searchParams.get('fields')).toBe('id,attributes,variants,published,updated_at,visibility');
+    expect(new URL(String(deps.fetch.mock.calls[1][0])).searchParams.get('fields')).toBe('id,attributes,variants,published,updated_at,visibility,price,promotional_price');
     expect(result.observations[2]).toMatchObject({ published: false, visibility: 'unlisted' });
     expect(result.observations[0].visibility).toBeNull();
     expect(result.canApply).toBe(false);

@@ -17,6 +17,7 @@ vi.mock('@/lib/prisma', () => ({
     commerceOutbox: {
       upsert: vi.fn(),
     },
+    loja: { findMany: vi.fn().mockResolvedValue([{ id: 'loja-fixture' }]) },
   },
 }));
 

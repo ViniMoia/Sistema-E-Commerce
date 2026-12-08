@@ -30,6 +30,7 @@ export function CartDrawer() {
   const items = cart?.items || [];
   const itemCount = items.reduce((total, item) => total + item.quantity, 0);
   const subtotal = items.reduce((total, item) => total + item.price * item.quantity, 0);
+  const firstConditionSubtotal = items.reduce((total, item) => total + (item.pixPrice && item.pixPrice < item.price ? item.pixPrice : item.price) * item.quantity, 0);
   const total = subtotal;
 
   return (
@@ -86,6 +87,9 @@ export function CartDrawer() {
         {error && loadState !== 'error' && <p role="alert" className="px-6 text-red-400">{error}</p>}
         {items.length > 0 && (
           <div className="shrink-0 border-t border-white/10 p-6 bg-black/40 backdrop-blur-md">
+            {firstConditionSubtotal < subtotal && <p className="px-6 text-xs text-emerald-300">
+              Prévia PIX ou boleto: {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(firstConditionSubtotal)}. O total final é confirmado no checkout.
+            </p>}
             <CartSummary 
               subtotal={subtotal} 
               total={total} 

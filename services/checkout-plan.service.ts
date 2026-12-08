@@ -12,6 +12,7 @@ import { buildFinancialPlan } from '@/services/payment/financial-plan.service';
 import { asaasPaymentAdapter } from '@/services/asaas/asaas.adapter';
 import type { CreateOrderParams } from './checkout.service';
 import { checkoutAddresses } from '@/lib/commerce/checkout-address';
+import { checkoutUnitPrice } from '@/lib/product-pricing';
 
 export async function prepareCheckout(tx: Prisma.TransactionClient, params: CreateOrderParams, quoting = false) {
   const buyer = buyerInputSchema.parse(params.customer);
@@ -49,8 +50,7 @@ export async function prepareCheckout(tx: Prisma.TransactionClient, params: Crea
     const productQuantity = input.quantity + (quantities.get(product.id) ?? 0);
     quantities.set(product.id, productQuantity);
     if ((product.stock - buffer) < productQuantity) throw new Error('Estoque insuficiente para o produto.');
-    const isPixMethod = selectedMethod === 'PIX' || selectedMethod === 'WHATSAPP_PIX';
-    const effectivePrice = isPixMethod && product.pixPrice ? product.pixPrice : product.price;
+    const effectivePrice = checkoutUnitPrice(product, selectedMethod);
 
     if (existing) existing.quantity = quantity;
     else items.push({ productId: product.id, variantId: variant.id, quantity, name: product.name,

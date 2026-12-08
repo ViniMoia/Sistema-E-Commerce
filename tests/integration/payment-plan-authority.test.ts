@@ -144,6 +144,22 @@ describe('WF-12 / LA-035/009/023: real PostgreSQL with an explicitly injected ga
     const incomplete = gateway(); vi.mocked(incomplete.createBoletoCharge).mockResolvedValueOnce({ paymentId: randomUUID(), value: 100, status: 'PENDING', bankSlipUrl: 'https://example.invalid/boleto', digitableLine: '', dueDate: '2030-10-05' });
     expect((await createOrder({ ...input(incomplete), address: cardInput().address, paymentMethod: 'BOLETO' })).paymentState).toBe('PROCESSING');
   });
+  it('cobra condição 1 no boleto e condição 2 no cartão com o mesmo par', async () => {
+    await prisma.product.update({ where: { id: productID }, data: { price: '97.99', pixPrice: '89.99', priceAuthority: 'ERP_SHEET', catalogVersion: { increment: 1 } } });
+    try {
+      const boletoPort = gateway();
+      const boleto = await createOrder({ ...input(boletoPort), address: cardInput().address, paymentMethod: 'BOLETO' });
+      expect(boleto.order.subtotal).toBe(89.99);
+      expect(boletoPort.createBoletoCharge).toHaveBeenCalledWith(expect.objectContaining({ value: 89.99 }));
+      const cardPort = gateway();
+      const cardOrder = await createOrder({ ...cardInput(cardPort), installments: 1, acceptedFinancialTotal: 97.99 });
+      expect(cardOrder.order.subtotal).toBe(97.99);
+      expect(cardPort.createCreditCardCharge).toHaveBeenCalledWith(expect.objectContaining({ value: 97.99 }));
+    } finally {
+      await prisma.product.update({ where: { id: productID }, data: { price: '100.00', pixPrice: null,
+        priceAuthority: 'LEGACY_UNCLASSIFIED', catalogVersion: { increment: 1 } } });
+    }
+  });
   it('interest increases only financial total, never the merchandise earn base', async () => {
     vi.stubEnv('INSTALLMENT_MONTHLY_RATE', '0.0299'); await prisma.loja.update({ where: { id: lojaID }, data: { loyaltyEnabled: true } });
     const term = installmentPlan(100, 3, { ...config, installmentMonthlyRate: .0299 }); const port = gateway();
@@ -176,7 +192,7 @@ describe('WF-12 / LA-035/009/023: real PostgreSQL with an explicitly injected ga
   });
   it('public HTTP capacity is tenant-scoped, no-store, has no secrets and remote defaults unavailable', async () => {
     const result = await get('/api/payment/capabilities', { headers: { Host: host } }); expect(result.status).toBe(200);
-    expect(result.body).toMatchObject({ lojaID, methods: ['WHATSAPP_PIX'] }); expect(result.headers?.['cache-control']).toContain('no-store');
+    expect(result.body).toMatchObject({ lojaID, methods: [] }); expect(result.headers?.['cache-control']).toContain('no-store');
     for (const field of ['pixKey','whatsappNumber','asaasApiKey','correiosPassword']) expect(JSON.stringify(result.body)).not.toContain(field);
     const args = input(); delete args.paymentGateway; const before = await effects();
     const refused = await post('/api/checkout/intents', args, { headers: { Host: host, Cookie: 'session_id=' + (await prisma.session.create({ data: { userId: userID, expiresAt: new Date(Date.now() + 600000) } })).id } }); expect(refused.status).toBe(409); expect(await effects()).toEqual(before);

@@ -25,6 +25,7 @@ const productSchema = z.object({
   name: z.string().min(3, "O nome deve ter pelo menos 3 caracteres"),
   description: z.string().min(10, "A descrição deve ter pelo menos 10 caracteres"),
   price: z.number().min(0.01, "Preço deve ser maior que R$ 0,00"),
+  pixPrice: z.number().positive().nullable(),
   imageUrl: externalImageUrlSchema,
   isFeaturedHero: z.boolean(),
   heroBannerUrl: z.union([z.literal(""), externalImageUrlSchema]).optional(),
@@ -32,6 +33,10 @@ const productSchema = z.object({
   stockBuffer: z.number().int().min(0, "Buffer de estoque inválido"),
   variants: productVariantsSchema,
   galleryUrls: z.array(z.object({ url: externalImageUrlSchema })),
+}).superRefine((value, context) => {
+  if (value.pixPrice !== null && value.pixPrice >= value.price) {
+    context.addIssue({ code: 'custom', path: ['pixPrice'], message: 'A condição 1 deve ser menor que a condição 2.' });
+  }
 });
 
 type ProductFormValues = z.infer<typeof productSchema>;
@@ -42,6 +47,11 @@ interface ProductInitialData {
   name: string;
   description: string;
   price: number | string | { toNumber?: () => number };
+  pixPrice?: number | null;
+  priceAuthority?: string;
+  lastPriceAppliedAt?: string | null;
+  lastRemotePriceCheckedAt?: string | null;
+  priceDivergence?: string | null;
   imageUrl: string;
   isFeaturedHero?: boolean;
   heroBannerUrl?: string | null;
@@ -83,6 +93,7 @@ export function ProductForm({ lojaID, productId, initialData }: ProductFormProps
       name: initialData?.name ?? "",
       description: initialData?.description ?? "",
       price: formattedInitialPrice,
+      pixPrice: initialData?.pixPrice ?? null,
       imageUrl: initialData?.imageUrl ?? "",
       isFeaturedHero: Boolean(initialData?.isFeaturedHero),
       heroBannerUrl: initialData?.heroBannerUrl ?? "",
@@ -135,7 +146,8 @@ export function ProductForm({ lojaID, productId, initialData }: ProductFormProps
       const payload = {
         name: data.name,
         description: data.description,
-        price: data.price,
+        ...(!isEditing || form.formState.dirtyFields.price || form.formState.dirtyFields.pixPrice
+          ? { price: data.price, pixPrice: data.pixPrice } : {}),
         imageUrl: data.imageUrl,
         isFeaturedHero: Boolean(data.isFeaturedHero),
         heroBannerUrl: data.heroBannerUrl?.trim() ? data.heroBannerUrl.trim() : null,
@@ -289,13 +301,20 @@ export function ProductForm({ lojaID, productId, initialData }: ProductFormProps
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {isEditing && <p className="sm:col-span-3 text-xs text-catalog-muted" role="status">
+                Origem atual do preço: {initialData?.priceAuthority ?? 'não classificada'}.
+                {initialData?.lastPriceAppliedAt && ` Aplicado em ${new Date(initialData.lastPriceAppliedAt).toLocaleString('pt-BR')}.`}
+                {initialData?.lastRemotePriceCheckedAt && ` Verificação remota em ${new Date(initialData.lastRemotePriceCheckedAt).toLocaleString('pt-BR')}.`}
+                {initialData?.priceDivergence && ` Atenção: ${initialData.priceDivergence}.`}
+                {' '}Alterar qualquer preço assume edição manual.
+              </p>}
               <FormField
                 control={form.control}
                 name="price"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-xs font-mono font-bold tracking-wider text-catalog-gold uppercase">
-                      Preço de Venda (R$)
+                      Condição 2 — cartão (R$)
                     </FormLabel>
                     <FormControl>
                       <input
@@ -306,6 +325,25 @@ export function ProductForm({ lojaID, productId, initialData }: ProductFormProps
                         onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                         className="w-full bg-[#0B132B]/70 border border-catalog-gold/30 text-white placeholder-gray-500 text-sm rounded-xl px-4 py-3 focus:outline-none focus:border-catalog-gold font-mono transition-all"
                       />
+                    </FormControl>
+                    <FormMessage className="text-xs font-mono text-red-400" />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="pixPrice"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-mono font-bold tracking-wider text-catalog-gold uppercase">
+                      Condição 1 — PIX e boleto (R$)
+                    </FormLabel>
+                    <FormControl>
+                      <input type="number" min="0" step="0.01" placeholder="Preço único: deixe vazio"
+                        value={field.value ?? ''}
+                        onChange={event => field.onChange(event.target.value === '' ? null : Number(event.target.value))}
+                        className="w-full bg-[#0B132B]/70 border border-catalog-gold/30 text-white placeholder-gray-500 text-sm rounded-xl px-4 py-3 focus:outline-none focus:border-catalog-gold font-mono transition-all" />
                     </FormControl>
                     <FormMessage className="text-xs font-mono text-red-400" />
                   </FormItem>

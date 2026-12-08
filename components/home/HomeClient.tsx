@@ -396,7 +396,7 @@ export default function HomeClient({
 
               <div className="pt-4 flex flex-col gap-1.5 border-b border-catalog-gold/30 pb-6">
                 <span className="text-xs uppercase tracking-widest text-catalog-muted font-mono font-bold">
-                  Preço no Cartão de Crédito
+                  {selectedProduct.pixPrice && selectedProduct.pixPrice < selectedProduct.price ? 'Condição 2 — cartão de crédito' : 'Preço'}
                 </span>
                 <div className="flex items-center justify-between gap-4 flex-wrap">
                   <span className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-catalog-text drop-shadow-md whitespace-nowrap">
@@ -407,8 +407,8 @@ export default function HomeClient({
                     <span className="font-bold text-lg">5.0 <span className="text-catalog-muted font-normal text-sm">(Novo)</span></span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 mt-1 flex-wrap">
-                  <span className="text-sm sm:text-base font-semibold text-slate-300">À vista no PIX:</span>
+                {selectedProduct.pixPrice && selectedProduct.pixPrice < selectedProduct.price && <div className="flex items-center gap-2 mt-1 flex-wrap">
+                  <span className="text-sm sm:text-base font-semibold text-slate-300">Condição 1 — PIX e boleto:</span>
                   <span className="text-xl sm:text-2xl font-extrabold text-emerald-400">
                     {catalogCurrency.format(selectedProduct.pixPrice ?? selectedProduct.price)}
                   </span>
@@ -417,7 +417,7 @@ export default function HomeClient({
                       Economia de {catalogCurrency.format(selectedProduct.price - selectedProduct.pixPrice)}
                     </span>
                   )}
-                </div>
+                </div>}
               </div>
 
               <div className="pt-4">
@@ -591,7 +591,7 @@ export default function HomeClient({
                               <div className="flex items-start justify-between gap-2">
                                 <div>
                                   <span className="text-xs uppercase tracking-wider text-catalog-muted font-mono font-medium block">
-                                    No Cartão
+                                    {prod.pixPrice && prod.pixPrice < prod.price ? 'Condição 2 — cartão' : 'Preço'}
                                   </span>
                                   <span className="text-2xl sm:text-3xl font-bold text-catalog-text tracking-tight">
                                     {catalogCurrency.format(prod.price)}
@@ -612,9 +612,9 @@ export default function HomeClient({
                                   )}
                                 </button>
                               </div>
-                              <span className="text-xs sm:text-sm font-semibold text-emerald-400 mt-1">
-                                ou {catalogCurrency.format(prod.pixPrice ?? prod.price)} no PIX
-                              </span>
+                              {prod.pixPrice && prod.pixPrice < prod.price && <span className="text-xs sm:text-sm font-semibold text-emerald-400 mt-1">
+                                {catalogCurrency.format(prod.pixPrice)} no PIX e boleto
+                              </span>}
                             </div>
                           </div>
                         </div>
@@ -721,7 +721,7 @@ export default function HomeClient({
                               <div className="flex items-start justify-between gap-2">
                                 <div>
                                   <span className="text-xs uppercase tracking-wider text-catalog-muted font-mono font-medium block">
-                                    No Cartão
+                                    {prod.pixPrice && prod.pixPrice < prod.price ? 'Condição 2 — cartão' : 'Preço'}
                                   </span>
                                   <span className="text-2xl sm:text-3xl font-bold text-catalog-text tracking-tight">
                                     {catalogCurrency.format(prod.price)}
@@ -742,9 +742,9 @@ export default function HomeClient({
                                   )}
                                 </button>
                               </div>
-                              <span className="text-xs sm:text-sm font-semibold text-emerald-400 mt-1">
-                                ou {catalogCurrency.format(prod.pixPrice ?? prod.price)} no PIX
-                              </span>
+                              {prod.pixPrice && prod.pixPrice < prod.price && <span className="text-xs sm:text-sm font-semibold text-emerald-400 mt-1">
+                                {catalogCurrency.format(prod.pixPrice)} no PIX e boleto
+                              </span>}
                             </div>
                           </div>
                         </div>

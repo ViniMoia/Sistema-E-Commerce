@@ -3,6 +3,7 @@ import { ProductForm } from "@/components/admin/ProductForm";
 import { getCurrentUser } from "@/lib/session";
 import { redirect, notFound } from "next/navigation";
 import * as productService from "@/services/product.service";
+import prisma from '@/lib/prisma';
 
 export const metadata: Metadata = {
   title: "Editar Produto | Painel Administrativo",
@@ -32,6 +33,10 @@ export default async function EditProductPage({ params }: EditProductPageProps) 
   if (!product) {
     notFound();
   }
+  const remoteState = product.nuvemshopProductId ? await prisma.catalogSyncState.findUnique({
+    where: { lojaID_remoteProductId: { lojaID: user.lojaID, remoteProductId: product.nuvemshopProductId } },
+    select: { lastErrorCode: true },
+  }) : null;
 
   return (
     <div className="min-h-screen bg-catalog-bg text-catalog-text p-6 md:p-10">
@@ -56,6 +61,11 @@ export default async function EditProductPage({ params }: EditProductPageProps) 
             name: product.name,
             description: product.description,
             price: Number(product.price),
+            pixPrice: product.pixPrice ? Number(product.pixPrice) : null,
+            priceAuthority: product.priceAuthority,
+            lastPriceAppliedAt: product.lastPriceAppliedAt?.toISOString() ?? null,
+            lastRemotePriceCheckedAt: product.lastRemotePriceCheckedAt?.toISOString() ?? null,
+            priceDivergence: remoteState?.lastErrorCode ?? null,
             imageUrl: product.imageUrl,
             isFeaturedHero: Boolean(product.isFeaturedHero),
             heroBannerUrl: product.heroBannerUrl,

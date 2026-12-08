@@ -38,6 +38,7 @@ export interface CreateProductInput {
   name: string;
   description: string;
   price: number | Prisma.Decimal;
+  pixPrice?: number | Prisma.Decimal | null;
   imageUrl: string;
   galleryUrls?: string[];
   isFeaturedHero?: boolean;
@@ -58,6 +59,7 @@ export interface UpdateProductInput {
   name?: string;
   description?: string;
   price?: number | Prisma.Decimal;
+  pixPrice?: number | Prisma.Decimal | null;
   imageUrl?: string;
   galleryUrls?: string[];
   isFeaturedHero?: boolean;
@@ -156,12 +158,17 @@ export async function getProductById(id: string, lojaId?: string) {
 }
 
 export async function createProduct(data: CreateProductInput) {
-  const { variants, price, ...productData } = data;
+  const { variants, price, pixPrice, ...productData } = data;
 
   const decimalPrice = new Prisma.Decimal(price);
   if (!Number.isInteger(productData.stock) || productData.stock < 0 || productData.stock > 2147483647) throw new ProductVariantError('Estoque inicial inválido.');
   if (decimalPrice.lessThan(0)) {
     throw new Error("O preço do produto não pode ser negativo");
+  }
+  const decimalPix = pixPrice == null ? null : new Prisma.Decimal(pixPrice);
+  if (!decimalPrice.isFinite() || decimalPrice.decimalPlaces() > 2 || decimalPrice.lte(0) || decimalPrice.gte('100000000') ||
+      (decimalPix !== null && (!decimalPix.isFinite() || decimalPix.decimalPlaces() > 2 || decimalPix.lte(0) || decimalPix.gte(decimalPrice)))) {
+    throw new ProductConflictError('PRICE_PAIR_INVALID');
   }
 
   return await prisma.$transaction(async (tx) => {
@@ -173,6 +180,9 @@ export async function createProduct(data: CreateProductInput) {
         ...productData,
         stockBuffer: productData.stockBuffer !== undefined ? Math.max(0, productData.stockBuffer) : 1,
         price: decimalPrice,
+        pixPrice: decimalPix,
+        priceAuthority: 'MANUAL',
+        lastPriceAppliedAt: new Date(),
         productVariants: {
           create: variants && variants.length > 0
             ? prepareVariants(variants).map((v) => ({
@@ -223,7 +233,7 @@ export async function updateProduct(
   actorId?: string
 ) {
   // Stock in old full-form payloads is intentionally not a stock command.
-  const { variants, price } = data;
+  const { variants, price, pixPrice } = data;
 
   const decimalPrice = price !== undefined ? new Prisma.Decimal(price) : undefined;
   if (decimalPrice && decimalPrice.lessThan(0)) {
@@ -237,6 +247,14 @@ export async function updateProduct(
     if (!existing || (lojaId && existing.lojaID !== lojaId)) throw new Error('PRODUCT_NOT_FOUND');
     if (data.expectedCatalogVersion !== undefined && data.expectedCatalogVersion !== existing.catalogVersion) throw new ProductConflictError('CATALOG_VERSION_CONFLICT');
     if (variants !== undefined && data.expectedCatalogVersion === undefined) throw new ProductConflictError('CATALOG_VERSION_REQUIRED');
+    const priceCommand = price !== undefined || pixPrice !== undefined;
+    if (priceCommand && data.expectedCatalogVersion === undefined) throw new ProductConflictError('CATALOG_VERSION_REQUIRED');
+    const nextPrice = decimalPrice ?? existing.price;
+    const nextPix = pixPrice === undefined ? existing.pixPrice : pixPrice === null ? null : new Prisma.Decimal(pixPrice);
+    if (priceCommand && (!nextPrice.isFinite() || nextPrice.decimalPlaces() > 2 || nextPrice.lte(0) || nextPrice.gte('100000000') ||
+        (nextPix !== null && (!nextPix.isFinite() || nextPix.decimalPlaces() > 2 || nextPix.lte(0) || nextPix.gte(nextPrice))))) {
+      throw new ProductConflictError('PRICE_PAIR_INVALID');
+    }
 
     const updateData: Prisma.ProductUpdateInput = {
       ...(data.name !== undefined ? { name: data.name } : {}),
@@ -248,7 +266,8 @@ export async function updateProduct(
       ...(data.stockBuffer !== undefined ? { stockBuffer: Math.max(0, data.stockBuffer) } : {}),
       catalogVersion: { increment: 1 },
       ...(variants !== undefined ? { inventoryVersion: { increment: 1 } } : {}),
-      ...(decimalPrice ? { price: decimalPrice } : {}),
+      ...(priceCommand ? { price: nextPrice, pixPrice: nextPix,
+        priceAuthority: 'MANUAL', lastPriceAppliedAt: new Date() } : {}),
     };
 
     const product = await tx.product.update({
@@ -332,14 +351,17 @@ export async function updateProduct(
           previousValue: {
             name: existing.name,
             price: existing.price.toString(),
+            pixPrice: existing.pixPrice?.toString() ?? null,
             stock: existing.stock,
           },
           newValue: {
             name: product.name,
             price: product.price.toString(),
+            pixPrice: product.pixPrice?.toString() ?? null,
             stock: product.stock,
           },
-          metadata: { lojaID: existing.lojaID, withdrawals, catalogVersion: product.catalogVersion },
+          metadata: { lojaID: existing.lojaID, withdrawals, catalogVersion: product.catalogVersion,
+            previousPriceAuthority: existing.priceAuthority, priceAuthority: product.priceAuthority },
         },
       });
     }
