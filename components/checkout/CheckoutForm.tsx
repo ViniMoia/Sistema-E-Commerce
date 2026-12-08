@@ -142,7 +142,7 @@ export function CheckoutForm({
 
   // Meio de Pagamento Selecionado
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodTab>('PIX')
-  const [paymentCapabilities, setPaymentCapabilities] = useState<{ methods: PaymentMethodTab[]; maximumInstallments: number; config: PaymentConfig } | null>(null)
+  const [paymentCapabilities, setPaymentCapabilities] = useState<{ methods: PaymentMethodTab[]; maximumInstallments: number; config: PaymentConfig; previewOnly?: boolean } | null>(null)
   const selectedPaymentAvailable = paymentCapabilities?.methods.includes(paymentMethod) ?? false
   useEffect(() => {
     let active = true
@@ -548,6 +548,7 @@ export function CheckoutForm({
   }
 
   const handleSubmit = async () => {
+    if (paymentCapabilities?.previewOnly) { setError('Simulação local: a seleção e os valores podem ser conferidos, mas nenhuma compra ou cobrança será criada.'); return }
     if (sourcePending || sourceUnavailable) { setError('Aguarde a atualização do carrinho.'); return }
     if (pointsPending) { setError('Aguarde a conferência dos pontos antes de revisar a compra.'); return }
     if (!paymentCapabilities?.methods.includes(paymentMethod)) { setError('Método de pagamento indisponível.'); return }
@@ -1199,6 +1200,7 @@ export function CheckoutForm({
               </section>}
               {!paymentCapabilities && !error && <p className="text-sm text-catalog-muted">Verificando os meios de pagamento...</p>}
               {paymentCapabilities && !paymentCapabilities.methods.length && <p className="text-sm text-red-400">Nenhum meio de pagamento disponível nesta loja.</p>}
+              {paymentCapabilities?.previewOnly && <p className="text-sm text-catalog-gold" role="status">Simulação local: selecione PIX, cartão ou boleto para comparar os valores. Nenhuma cobrança será criada.</p>}
               {/* CONTEÚDO DA ABA SELECIONADA */}
 
               {/* PIX */}
@@ -1368,7 +1370,7 @@ export function CheckoutForm({
             <div className="space-y-2.5 pt-4 border-t border-catalog-gold/20 text-xs font-mono">
               <div className="flex justify-between items-center">
                 <span className="text-catalog-muted uppercase">
-                  Subtotal dos Produtos {(paymentMethod === 'PIX' || paymentMethod === 'WHATSAPP_PIX' || paymentMethod === 'BOLETO') && items.some(i => typeof i.pixPrice === 'number' && i.pixPrice < i.price) ? '(Condição 1)' : '(Base)'}
+                  Subtotal dos Produtos {items.some(i => typeof i.pixPrice === 'number' && i.pixPrice < i.price) ? (paymentMethod === 'CREDIT_CARD' ? '(Condição 2)' : '(Condição 1)') : '(Base)'}
                 </span>
                 <span className="text-white font-semibold">R$ {subtotal.toFixed(2)}</span>
               </div>
@@ -1451,7 +1453,7 @@ export function CheckoutForm({
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  disabled={isLoading || sourcePending || sourceUnavailable || pointsPending || !selectedPaymentAvailable || deliveryQuoteMissing}
+                  disabled={isLoading || sourcePending || sourceUnavailable || pointsPending || !selectedPaymentAvailable || deliveryQuoteMissing || paymentCapabilities?.previewOnly}
                   className="btn-shimmer w-full py-4 rounded-full bg-gradient-to-r from-[#F0B40E] to-[#E5A805] text-[#010E31] font-bold text-sm tracking-widest uppercase shadow-[0_0_25px_rgba(240,180,14,0.4)] border border-[#F5BD1E]/40 flex items-center justify-center gap-2 cursor-pointer transition-transform hover:scale-[1.01]"
                 >
                   {isLoading ? (
@@ -1460,7 +1462,7 @@ export function CheckoutForm({
                     <>
                       <Lock className="w-4 h-4" />
                       <span>
-                        {review ? 'Confirmar proposta e concluir compra' : 'Revisar proposta de compra'}
+                        {paymentCapabilities?.previewOnly ? 'Simulação local: compra desativada' : review ? 'Confirmar proposta e concluir compra' : 'Revisar proposta de compra'}
                       </span>
                     </>
                   )}

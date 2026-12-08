@@ -40,6 +40,7 @@ try {
     DEFAULT_LOJA_SLUG: 'segundo-valor-local', NEXT_PUBLIC_DEFAULT_LOJA_SLUG: 'segundo-valor-local',
     NEXT_PUBLIC_APP_URL: `http://127.0.0.1:${port}`,
     PAYMENT_REMOTE_ENABLED: 'false', PAYMENT_WORKER_ENABLED: 'false',
+    LOCAL_PAYMENT_PREVIEW: '1',
     NUVEMSHOP_CATALOG_WORKER_ENABLED: 'false', NUVEMSHOP_CATALOG_RECONCILE_ENABLED: 'false',
   };
   await command(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { env, capture: true });
@@ -51,6 +52,7 @@ try {
       description: 'Catálogo descartável para visualizar condições de pagamento.',
       coverImageUrl: 'https://via.placeholder.com/1200x400.png',
       enablePickup: true, enableNoFreight: true,
+      enablePix: true, enableCreditCard: true, enableBoleto: true,
     } });
     const admin = await db.user.create({ data: {
       lojaID: store.id, name: 'Administrador local', email: adminEmail,
