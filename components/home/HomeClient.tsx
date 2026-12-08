@@ -591,7 +591,7 @@ export default function HomeClient({
                               <div className="flex items-start justify-between gap-2">
                                 <div>
                                   <span className="text-xs uppercase tracking-wider text-catalog-muted font-mono font-medium block">
-                                    {prod.pixPrice && prod.pixPrice < prod.price ? 'Condição 2 — cartão' : 'Preço'}
+                                    Preço
                                   </span>
                                   <span className="text-2xl sm:text-3xl font-bold text-catalog-text tracking-tight">
                                     {catalogCurrency.format(prod.price)}
@@ -613,7 +613,7 @@ export default function HomeClient({
                                 </button>
                               </div>
                               {prod.pixPrice && prod.pixPrice < prod.price && <span className="text-xs sm:text-sm font-semibold text-emerald-400 mt-1">
-                                {catalogCurrency.format(prod.pixPrice)} no PIX e boleto
+                                {catalogCurrency.format(prod.pixPrice)} no PIX
                               </span>}
                             </div>
                           </div>
@@ -721,7 +721,7 @@ export default function HomeClient({
                               <div className="flex items-start justify-between gap-2">
                                 <div>
                                   <span className="text-xs uppercase tracking-wider text-catalog-muted font-mono font-medium block">
-                                    {prod.pixPrice && prod.pixPrice < prod.price ? 'Condição 2 — cartão' : 'Preço'}
+                                    Preço
                                   </span>
                                   <span className="text-2xl sm:text-3xl font-bold text-catalog-text tracking-tight">
                                     {catalogCurrency.format(prod.price)}
@@ -743,7 +743,7 @@ export default function HomeClient({
                                 </button>
                               </div>
                               {prod.pixPrice && prod.pixPrice < prod.price && <span className="text-xs sm:text-sm font-semibold text-emerald-400 mt-1">
-                                {catalogCurrency.format(prod.pixPrice)} no PIX e boleto
+                                {catalogCurrency.format(prod.pixPrice)} no PIX
                               </span>}
                             </div>
                           </div>
