@@ -104,6 +104,8 @@ O plano altera o boleto para cobrar a condição 1 quando existir um par duplo e
 
 **Ativação local do importador:** definir `PRICE_IMPORT_SECRET` com pelo menos 32 caracteres, `SMB_PRICE_IMPORT_ENABLED=1` no servidor e `NEXT_PUBLIC_SMB_PRICE_IMPORT_ENABLED=1` para exibir o painel. As rotas ficam desativadas por padrão. O consumidor de catálogo usa `NUVEMSHOP_CATALOG_WORKER_ENABLED=true` e `NUVEMSHOP_CATALOG_CRON_SECRET` próprio; a reconciliação usa `NUVEMSHOP_CATALOG_RECONCILE_ENABLED=true`. Ambos ficam desativados por padrão e exigem vínculo explícito da loja com `NUVEMSHOP_STORE_ID`.
 
+**Prévia visual segura:** `npm run dev:segundo-valor:local` cria PostgreSQL descartável no Docker, aplica as migrations nesse banco, cadastra dois produtos de demonstração e executa uma cópia temporária do site em `http://127.0.0.1:3100/`. O terminal informa o login local do Admin. Encerrar o comando descarta a cópia e o container. Essa prévia ignora `.env`, `.env.local` e `.env.homologacao`, não ativa o gateway nem a integração remota e não altera o banco Neon usado pelo `npm run dev` convencional.
+
 ## 4. Sequência de implementação futura
 
 ```mermaid
