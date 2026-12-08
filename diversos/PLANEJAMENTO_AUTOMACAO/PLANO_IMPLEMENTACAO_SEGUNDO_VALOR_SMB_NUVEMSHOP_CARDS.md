@@ -106,6 +106,8 @@ O plano altera o boleto para cobrar a condição 1 quando existir um par duplo e
 
 **Prévia visual segura:** `npm run dev:segundo-valor:local` cria PostgreSQL descartável no Docker, aplica as migrations nesse banco, cadastra dois produtos de demonstração e executa uma cópia temporária do site em `http://127.0.0.1:3100/`. O terminal informa o login local do Admin. Encerrar o comando descarta a cópia e o container. Essa prévia ignora `.env`, `.env.local` e `.env.homologacao`, não ativa o gateway nem a integração remota e não altera o banco Neon usado pelo `npm run dev` convencional.
 
+**Prévia do catálogo completo:** `npm run dev:segundo-valor:catalogo-local` lê apenas os campos públicos de catálogo da loja de origem fixada em `scripts/sync-main-hml-freight-settings.mjs`, em transação `REPEATABLE READ READ ONLY`, sem consultar vendas, contas ou credenciais da loja. A URL de origem é obtida de `.env` somente pelo processo de preparação e não é repassada ao servidor temporário. Produtos, variantes, marcas e categorias são copiados para PostgreSQL descartável; o CSV em `material/dados/CSV/segundo_valor/08.12.2026/produtos.csv` é então aplicado apenas nesse banco pelo importador normal, preservando suas exclusões e auditoria. Essa prévia reflete um retrato do banco de origem, não uma consulta em tempo real à API da Nuvemshop. Gateway e workers remotos seguem desativados. Encerrar o comando descarta a cópia local.
+
 ## 4. Sequência de implementação futura
 
 ```mermaid

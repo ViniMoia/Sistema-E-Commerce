@@ -1,20 +1,73 @@
 import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
+import fs from 'node:fs/promises';
+import { parseEnv } from 'node:util';
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
 import { command, provisionPostgres } from './lib/disposable-postgres.mjs';
 import { copyIsolatedProject, discardIsolatedProject } from './lib/isolated-project.mjs';
+import { readCatalog } from './import-main-hml-catalog.mjs';
+import { sourceUrl } from './sync-main-hml-freight-settings.mjs';
 
-// Isolated visual preview. Never loads .env/.env.local/.env.homologacao, never
-// uses an existing database, and never enables real payment or remote catalog.
+// Default: two synthetic products. --catalogo-local reads only the pinned
+// origin catalog, then copies public catalog fields into disposable PostgreSQL.
+// Neither mode enables real payments or the remote catalog worker.
 const port = 3100;
+const catalogMode = process.argv.slice(2).length === 1 && process.argv[2] === '--catalogo-local';
+if (process.argv.slice(2).length && !catalogMode) throw new Error('Argumento de prévia inválido.');
 const adminEmail = 'admin.segundo.valor@local.invalid';
 const adminPassword = 'SegundoValorLocal123!';
 let fixture;
 let project;
 let server;
 let closing = false;
+
+async function copyCatalog(db, source, lojaID, userID) {
+  const batch = async (model, rows) => {
+    for (let index = 0; index < rows.length; index += 100) {
+      await model.createMany({ data: rows.slice(index, index + 100) });
+    }
+  };
+  await batch(db.brand, source.brands.map(row => ({ ...row, lojaID })));
+  await batch(db.categoryTag, source.categories.map(row => ({ ...row, lojaID })));
+  await batch(db.product, source.products.map(row => ({ ...row, lojaID, userID })));
+  await batch(db.productVariants, source.variants);
+  await batch(db.productCategoryTag, source.links);
+  const count = await db.product.count({ where: { lojaID } });
+  if (count !== source.products.length) throw new Error('Contagem da cópia local divergente.');
+  return count;
+}
+
+async function applyLocalCsv() {
+  const base = `http://127.0.0.1:${port}`;
+  const login = await fetch(`${base}/api/auth/login`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: adminEmail, password: adminPassword }) });
+  const cookie = login.headers.get('set-cookie')?.split(';')[0];
+  if (!login.ok || !cookie?.startsWith('session_id=')) throw new Error('Login da prévia local falhou.');
+  const csv = await fs.readFile('material/dados/CSV/segundo_valor/08.12.2026/produtos.csv');
+  const encoding = (() => { try { new TextDecoder('utf-8', { fatal: true }).decode(csv); return 'utf-8'; }
+    catch { return 'windows-1252'; } })();
+  const previewResponse = await fetch(`${base}/api/admin/products/import-smb-csv/preview`, {
+    method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'text/csv', 'x-csv-encoding': encoding }, body: csv });
+  if (!previewResponse.ok) throw new Error(`Prévia CSV local falhou (HTTP ${previewResponse.status}).`);
+  const preview = await previewResponse.json();
+  if (preview.plan.counts.total !== 578 || !preview.plan.entries.length) throw new Error('Plano CSV local inesperado.');
+  process.stdout.write(`Catálogo local: ${preview.plan.entries.length} candidatos; ${preview.plan.excluded.length} excluídos para revisão.\n`);
+  let progress;
+  do {
+    const route = progress ? `/api/admin/products/import-smb-csv/${progress.id}` : '/api/admin/products/import-smb-csv/apply';
+    const response = await fetch(`${base}${route}`, { method: 'POST', headers: { Cookie: cookie,
+      ...(progress ? {} : { 'Content-Type': 'application/json' }) },
+      ...(progress ? {} : { body: JSON.stringify({ token: preview.token }) }) });
+    if (!response.ok) throw new Error(`Aplicação CSV local falhou (HTTP ${response.status}).`);
+    progress = await response.json();
+  } while (progress.status === 'RUNNING' && progress.nextChunk < progress.chunkCount);
+  if (progress.status !== 'COMPLETED') throw new Error(`Importação local não concluída: ${progress.status}.`);
+  process.stdout.write(`Preços aplicados somente no banco descartável: ${progress.changed}.\n`);
+  return { copied: preview.plan.entries.length, changed: progress.changed };
+}
 
 async function close() {
   if (closing) return;
@@ -32,6 +85,17 @@ process.once('SIGINT', () => { void close().finally(() => process.exit(0)); });
 process.once('SIGTERM', () => { void close().finally(() => process.exit(0)); });
 
 try {
+  let sourceCatalog;
+  if (catalogMode) {
+    const localEnv = parseEnv(await fs.readFile('.env', 'utf8'));
+    const sourceDb = new PrismaClient({ datasources: { db: {
+      url: sourceUrl(localEnv.DIRECT_URL ?? localEnv.DATABASE_URL),
+    } }, log: [] });
+    try { sourceCatalog = await readCatalog(sourceDb); }
+    finally { await sourceDb.$disconnect(); }
+    if (sourceCatalog.products.length < 1 || sourceCatalog.products.length > 2000) throw new Error('Catálogo de origem fora do limite da prévia.');
+    process.stdout.write(`Catálogo de origem lido somente para cópia local: ${sourceCatalog.products.length} produtos.\n`);
+  }
   fixture = await provisionPostgres();
   const env = { ...fixture.env, NODE_ENV: 'development',
     SESSION_SECRET: randomBytes(32).toString('hex'),
@@ -58,18 +122,21 @@ try {
       lojaID: store.id, name: 'Administrador local', email: adminEmail,
       password: await bcrypt.hash(adminPassword, 10), role: 'ADMIN', status: 'ACTIVE',
     } });
-    const product = { lojaID: store.id, userID: admin.id,
-      description: 'Produto de demonstração para visualizar as duas condições comerciais.',
-      imageUrl: 'https://via.placeholder.com/600x600.png', stock: 10,
-      productVariants: { create: { size: 'Único', color: 'Padrão', stock: 10 } },
-    };
-    await db.product.create({ data: { ...product, name: 'Demonstração de dois valores',
-      price: '97.99', pixPrice: '89.99', priceAuthority: 'ERP_SHEET',
-    } });
-    await db.product.create({ data: { ...product, name: 'CERA CARNAUBA PLUS 1,5L',
-      barcode: '7898511027929', price: '89.99', pixPrice: null,
-      priceAuthority: 'LEGACY_UNCLASSIFIED',
-    } });
+    if (sourceCatalog) await copyCatalog(db, sourceCatalog, store.id, admin.id);
+    else {
+      const product = { lojaID: store.id, userID: admin.id,
+        description: 'Produto de demonstração para visualizar as duas condições comerciais.',
+        imageUrl: 'https://via.placeholder.com/600x600.png', stock: 10,
+        productVariants: { create: { size: 'Único', color: 'Padrão', stock: 10 } },
+      };
+      await db.product.create({ data: { ...product, name: 'Demonstração de dois valores',
+        price: '97.99', pixPrice: '89.99', priceAuthority: 'ERP_SHEET',
+      } });
+      await db.product.create({ data: { ...product, name: 'CERA CARNAUBA PLUS 1,5L',
+        barcode: '7898511027929', price: '89.99', pixPrice: null,
+        priceAuthority: 'LEGACY_UNCLASSIFIED',
+      } });
+    }
   } finally { await db.$disconnect(); }
 
   project = await copyIsolatedProject();
@@ -85,9 +152,12 @@ try {
     } catch (error) { if (attempt === 89) throw error; }
     await delay(1000);
   }
+  if (catalogMode) await applyLocalCsv();
   process.stdout.write(`\nPRÉVIA LOCAL ISOLADA: http://127.0.0.1:${port}/\n`);
   process.stdout.write(`Admin: ${adminEmail} / ${adminPassword}\n`);
-  process.stdout.write('CSV: use o arquivo original no painel Admin > Produtos. Nenhum pagamento real será efetuado.\n');
+  process.stdout.write(catalogMode
+    ? 'Catálogo e CSV copiados apenas para o banco descartável. Nenhum pagamento real será efetuado.\n'
+    : 'CSV: use o arquivo original no painel Admin > Produtos. Nenhum pagamento real será efetuado.\n');
   await new Promise(resolve => server.once('exit', resolve));
 } catch (error) {
   process.stderr.write(`Prévia local falhou: ${error instanceof Error ? error.message : 'erro desconhecido'}\n`);
