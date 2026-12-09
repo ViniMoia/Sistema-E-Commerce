@@ -57,6 +57,11 @@ async function applyLocalCsv() {
   const preview = await previewResponse.json();
   if (preview.plan.counts.total !== 578 || !preview.plan.entries.length) throw new Error('Plano CSV local inesperado.');
   process.stdout.write(`Catálogo local: ${preview.plan.entries.length} candidatos; ${preview.plan.excluded.length} excluídos para revisão.\n`);
+  if (mode === '--catalogo-homologacao-local') {
+    const hold = preview.plan.entries.filter(entry => entry.afterHold === 'MISSING_SMB_SECOND_PRICE');
+    process.stdout.write(`Homologação: ${hold.length} produtos vinculados serão ocultados pela carga; IDs SMB: ${hold.map(entry => entry.smbId).join(',')}.\n`);
+    process.stdout.write(`Exclusões da prévia: ${JSON.stringify(preview.plan.excluded)}\n`);
+  }
   let progress;
   do {
     const route = progress ? `/api/admin/products/import-smb-csv/${progress.id}` : '/api/admin/products/import-smb-csv/apply';

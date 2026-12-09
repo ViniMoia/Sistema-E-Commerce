@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-08",
+  "state": "HOMOLOGATION_PREFLIGHT_ONLY",
+  "branch": "bloqueio_publicacao_smb",
+  "codeRevision": "049afaf",
+  "sourceCsvSha256": "95923c433f9de9f4bbd54294ab8032f2635effcb32e968118ee9110694b7c448",
+  "homologation": {
+    "productsCopiedReadOnly": 521,
+    "csvCandidatesOnDisposable": 509,
+    "candidatesToHide": 52,
+    "publicProductsAfterDisposableApply": 469,
+    "heldProductsInPublicApi": 0,
+    "anonymousIncludeHeldHttpStatus": 403,
+    "adminIncludeHeldHttpStatus": 200,
+    "missingCatalogSmbIds": [
+      "15188429",
+      "15194324"
+    ],
+    "firstLoadManualReviewSmbIds": [
+      "15101451",
+      "15101467",
+      "21552324",
+      "21592055"
+    ],
+    "sourceDatabaseWrites": false
+  },
+  "backup": {
+    "result": "PASSED",
+    "location": "LOCALAPPDATA/logic-audit-backups/16e6a9444994f38714a2b6235bbeb8d0",
+    "dumpBytes": 458635,
+    "dumpSha256": "3d4a0f8c9fbdd6cb49343eb3cd2c218b1271d9a1c5193f875efaabda1db271aa",
+    "bothMigrationsAppliedOnClone": true,
+    "businessDataPreserved": true,
+    "cloneProducts": 521,
+    "cloneVariants": 522,
+    "cloneOrders": 13
+  },
+  "deployment": {
+    "remoteMainRevision": "ce9f6e8e271157b4e337a897915502cdb1f3626f",
+    "remoteHomologationRevision": "ce9f6e8e271157b4e337a897915502cdb1f3626f",
+    "paymentsStatusHttp": 410,
+    "nuvemshopStatusHttp": 410,
+    "homepageHttp": 410,
+    "vercelError": "GONE",
+    "effectiveRuntimeFlagsConfirmed": false,
+    "deploymentPerformed": false,
+    "sharedDatabaseMigrationPerformed": false,
+    "sharedDatabasePriceImportPerformed": false
+  },
+  "reportCsv": "trabalho_em_dupla/evidencias/L-SEGUNDO-VALOR-P7-PREVIA-HOMOLOGACAO-2026-12-08.csv"
+}

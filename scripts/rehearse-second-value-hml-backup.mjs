@@ -120,7 +120,7 @@ try {
   const fingerprint = async () => {
     const output = await pg.sql(`SELECT json_build_object(
       'products',(SELECT count(*) FROM "Product"),
-      'productHash',(SELECT md5(coalesce(string_agg(md5((to_jsonb(p)-ARRAY['priceAuthority','barcode','lastPriceAppliedAt','lastRemotePriceCheckedAt'])::text),'' ORDER BY p.id),'')) FROM "Product" p),
+      'productHash',(SELECT md5(coalesce(string_agg(md5((to_jsonb(p)-ARRAY['priceAuthority','barcode','lastPriceAppliedAt','lastRemotePriceCheckedAt','publicationHoldReason'])::text),'' ORDER BY p.id),'')) FROM "Product" p),
       'variants',(SELECT count(*) FROM "ProductVariants"),
       'variantHash',(SELECT md5(coalesce(string_agg(md5(to_jsonb(v)::text),'' ORDER BY v.id),'')) FROM "ProductVariants" v),
       'orders',(SELECT count(*) FROM "Order"),
@@ -148,8 +148,9 @@ try {
   const after = await fingerprint();
   if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('HML_CLONE_BUSINESS_DATA_CHANGED');
   const applied = await pg.sql(`SELECT count(*) FROM "_prisma_migrations"
-    WHERE migration_name='20261208180000_product_price_authority_import' AND finished_at IS NOT NULL;`);
-  if (!applied.split('\n').some(line => line.trim() === '1')) throw new Error('PRICE_MIGRATION_NOT_APPLIED');
+    WHERE migration_name IN ('20261208180000_product_price_authority_import',
+      '20261208220000_product_publication_hold') AND finished_at IS NOT NULL;`);
+  if (!applied.split('\n').some(line => line.trim() === '2')) throw new Error('PRICE_MIGRATIONS_NOT_APPLIED');
   evidence.restored = true;
   evidence.migrationAppliedOnClone = true;
   evidence.businessDataPreserved = true;
