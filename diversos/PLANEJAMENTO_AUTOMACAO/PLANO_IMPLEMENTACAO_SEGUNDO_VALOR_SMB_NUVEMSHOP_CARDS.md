@@ -112,6 +112,8 @@ O plano altera o boleto para cobrar a condição 1 quando existir um par duplo e
 
 **Backup e restauração ensaiados em 08/12/2026:** `npm run test:segundo-valor:backup-homologacao` lê a base fixada de homologação com sessão PostgreSQL somente leitura, grava um dump criptografado no perfil privado do operador, restaura em PostgreSQL 18 descartável e aplica a migration apenas nessa cópia. O dump Neon contém parâmetros `pg_attver`; o ensaio remove essas instruções somente do SQL restaurado, preservando o backup original. O resultado e o hash estão em `trabalho_em_dupla/evidencias/L-SEGUNDO-VALOR-P7-PRONTIDAO-2026-12-08.json`. Repetir o ensaio antes de qualquer gravação futura na homologação, pois a base pode mudar.
 
+**Bloqueio de publicação local:** a migration `20261208220000_product_publication_hold` adiciona `Product.publicationHoldReason`, separado de `retiredAt` e do estoque. Produtos novos recebidos da Nuvemshop ficam ocultos até a primeira importação SMB válida. Para produtos existentes, a importação do CSV fixa `MISSING_SMB_SECOND_PRICE` quando `preco_venda_2=0.00`, removendo o card da vitrine e das APIs públicas, ocultando itens antigos do carrinho e impedindo novos carrinhos/checkouts. Nova importação com segundo valor positivo e identidade inequívoca remove o bloqueio na mesma transação da atualização de preços. O Admin continua vendo os produtos ocultos e a prévia indica ocultação/republicação. Os quatro IDs em revisão continuam excluídos da aplicação automática. A análise do arquivo de 08/12 está em `trabalho_em_dupla/evidencias/L-SEGUNDO-VALOR-SMB-SEM-PRECO-2-2026-12-08.csv`; nenhuma carga foi feita na homologação.
+
 ## 4. Sequência de implementação futura
 
 ```mermaid

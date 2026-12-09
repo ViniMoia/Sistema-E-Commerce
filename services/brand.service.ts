@@ -34,7 +34,7 @@ export async function getBrandsWithProductCount({
     },
     include: {
       _count: {
-        select: { products: true },
+        select: { products: { where: { retiredAt: null, publicationHoldReason: null } } },
       },
     },
     orderBy: {

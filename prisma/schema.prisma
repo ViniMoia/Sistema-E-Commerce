@@ -155,6 +155,7 @@ model Product {
   price               Decimal           @db.Decimal(10, 2)
   pixPrice            Decimal?          @db.Decimal(10, 2)
   priceAuthority      ProductPriceAuthority @default(LEGACY_UNCLASSIFIED)
+  publicationHoldReason String?
   lastPriceAppliedAt  DateTime?
   lastRemotePriceCheckedAt DateTime?
   isFeaturedHero      Boolean           @default(false)
@@ -200,6 +201,7 @@ model Product {
   @@index([createdAt])
   @@index([lojaID, createdAt])
   @@index([lojaID, stock])
+  @@index([lojaID, publicationHoldReason])
   @@unique([id, lojaID])
 }
 

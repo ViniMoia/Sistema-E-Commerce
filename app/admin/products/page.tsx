@@ -29,6 +29,7 @@ interface Product {
   price: number;
   imageUrl: string;
   stock: number;
+  publicationHoldReason: string | null;
   createdAt: string;
   productVariants: ProductVariant[];
 }
@@ -46,6 +47,7 @@ export default function AdminProductsPage() {
       setIsLoading(true);
       setError(null);
       const params = new URLSearchParams();
+      params.set('includeHeld', '1');
       if (searchTerm) params.set("name", searchTerm);
       const res = await fetch(`/api/products?${params.toString()}`);
       if (!res.ok) throw new Error("Erro ao carregar produtos");
@@ -214,6 +216,7 @@ export default function AdminProductsPage() {
                             <p className="text-sm font-semibold text-white uppercase tracking-tight group-hover:text-catalog-gold transition-colors break-words md:truncate md:max-w-md">
                               {p.name}
                             </p>
+                            {p.publicationHoldReason && <span className="text-xs text-amber-300" role="status">Oculto da vitrine: aguardando segundo valor SMB</span>}
                             <p className="text-[11px] text-catalog-muted truncate max-w-sm mt-0.5 font-light">
                               {p.description || "Sem descrição técnica informada."}
                             </p>

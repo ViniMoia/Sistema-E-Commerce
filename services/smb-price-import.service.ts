@@ -71,7 +71,7 @@ export async function continuePriceImport(id: string, lojaID: string, actorId: s
       const before = { price: product.price.toFixed(2), pixPrice: product.pixPrice?.toFixed(2) ?? null };
       const currentCodes = [product.sku?.trim(), product.barcode?.trim()];
       if (product.retiredAt || product.catalogVersion !== entry.version || !samePair(before, entry.before) ||
-          product.priceAuthority !== entry.beforeAuthority ||
+          product.priceAuthority !== entry.beforeAuthority || product.publicationHoldReason !== entry.beforeHold ||
           !currentCodes.includes(entry.code) ||
           (product.priceAuthority === ProductPriceAuthority.MANUAL && !entry.overrideManual)) {
         throw new PriceImportConflict('PRICE_IMPORT_PRODUCT_CHANGED');
@@ -81,9 +81,11 @@ export async function continuePriceImport(id: string, lojaID: string, actorId: s
           AND (btrim(sku) = ${entry.code} OR btrim(barcode) = ${entry.code})`;
       if (peers.length !== 1 || peers[0].id !== product.id) throw new PriceImportConflict('PRICE_IMPORT_IDENTITY_CHANGED');
       const after = validPair(entry.after);
-      if (samePair(before, after) && product.priceAuthority === ProductPriceAuthority.ERP_SHEET) continue;
+      if (samePair(before, after) && product.priceAuthority === ProductPriceAuthority.ERP_SHEET &&
+          product.publicationHoldReason === entry.afterHold) continue;
       const updated = await tx.product.update({ where: { id: product.id }, data: {
         price: new Prisma.Decimal(after.price), pixPrice: after.pixPrice === null ? null : new Prisma.Decimal(after.pixPrice),
+        publicationHoldReason: entry.afterHold,
         priceAuthority: ProductPriceAuthority.ERP_SHEET, lastPriceAppliedAt: new Date(),
         catalogVersion: { increment: 1 },
       } });
@@ -91,6 +93,7 @@ export async function continuePriceImport(id: string, lojaID: string, actorId: s
         action: 'SMB_CSV_PRICE_IMPORT', entity: 'Product', entityId: product.id, actorId,
         effectKey: `smb-price:${id}:${product.id}`, previousValue: before, newValue: after,
         metadata: { lojaID, smbId: entry.smbId, importId: id, fileHash: plan.fileHash,
+          previousPublicationHold: entry.beforeHold, publicationHold: entry.afterHold,
           previousAuthority: product.priceAuthority, newAuthority: ProductPriceAuthority.ERP_SHEET,
           previousVersion: product.catalogVersion, newVersion: updated.catalogVersion },
       } });

@@ -18,7 +18,7 @@ function quantity(value: number) {
   return value;
 }
 const cartInclude = { items: { include: {
-  product: { select: { lojaID: true, price: true, pixPrice: true, name: true, imageUrl: true, stockBuffer: true, shippingMode: true, loja: { select: { slug: true } } } }, variant: true,
+  product: { select: { lojaID: true, price: true, pixPrice: true, name: true, imageUrl: true, stockBuffer: true, shippingMode: true, publicationHoldReason: true, loja: { select: { slug: true } } } }, variant: true,
 } } } satisfies Prisma.CartInclude;
 type Cart = Prisma.CartGetPayload<{ include: typeof cartInclude }>;
 function validateCart(cart: Cart, userID: string, lojaID: string) {
@@ -34,7 +34,7 @@ async function activeCart(tx: Prisma.TransactionClient, userID: string, lojaID: 
 }
 function serialize(cart: Cart, replay = false) {
   return { ...cart, replay, shippingCost: cart.shippingCost === null ? null : Number(cart.shippingCost),
-    items: cart.items.map(item => { const { variant: _variant, ...data } = item; return { ...data,
+    items: cart.items.filter(item => !item.product.publicationHoldReason).map(item => { const { variant: _variant, ...data } = item; return { ...data,
       price: Number(item.product.price ?? item.price),
       pixPrice: item.product.pixPrice ? Number(item.product.pixPrice) : null,
       productName: item.product.name ?? item.productName, imageUrl: item.product.imageUrl ?? item.imageUrl,
@@ -109,7 +109,7 @@ export async function addToCart(userID: string, data: { productID: string; varia
     const { locks, cart, user } = context;
     await locks.acquire('product', [data.productID]);
     const product = await tx.product.findUnique({ where: { id: data.productID }, include: { productVariants: true } });
-    if (!product || product.lojaID !== user.lojaID || product.retiredAt) throw new CartError('Produto inválido ou não pertence a esta loja.');
+    if (!product || product.lojaID !== user.lojaID || product.retiredAt || product.publicationHoldReason) throw new CartError('Produto inválido ou não pertence a esta loja.');
     const buffer = Math.max(0, product.stockBuffer ?? 1);
     const variants = product.productVariants.filter(variant => !variant.retiredAt);
     const selected = data.variantID ? variants.find(variant => variant.id === data.variantID) : resolveCatalogVariant(variants, null, null, buffer);
@@ -139,7 +139,7 @@ async function mutate(userID: string, variantID: string, lojaID: string | undefi
     if (newQuantity !== undefined) {
       await locks.acquire('product', [item.productID]); await locks.acquire('variant', [variantID]);
       const variant = await tx.productVariants.findUniqueOrThrow({ where: { id: variantID }, include: { product: true } });
-      if (variant.ProductID !== item.productID || variant.product.lojaID !== user.lojaID || variant.retiredAt || variant.product.retiredAt) throw new CartError('Produto ou variante indisponível.');
+      if (variant.ProductID !== item.productID || variant.product.lojaID !== user.lojaID || variant.retiredAt || variant.product.retiredAt || variant.product.publicationHoldReason) throw new CartError('Produto ou variante indisponível.');
       const buffer = Math.max(0, variant.product.stockBuffer ?? 1);
       const productDemand = newQuantity + cart.items.filter(row => row.productID === item.productID && row.variantID !== variantID).reduce((sum, row) => sum + row.quantity, 0);
       if ((variant.stock - buffer) < newQuantity || (variant.product.stock - buffer) < productDemand) throw new CartError('Insufficient stock');

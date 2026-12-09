@@ -5,7 +5,7 @@ import prisma, { verifyTestDatabase } from '@/lib/prisma';
 import { createFixtureStore, cleanupFixtureStores } from '@/tests/setup/fixture-scope';
 import { previewSmbPrices, parseSmbCsv } from '@/lib/integrations/smb-price-sheet';
 import { beginPriceImport, continuePriceImport } from '@/services/smb-price-import.service';
-import { updateProduct } from '@/services/product.service';
+import { getProducts, updateProduct } from '@/services/product.service';
 
 const bytes = readFileSync('material/dados/CSV/segundo_valor/08.12.2026/produtos.csv');
 const source = parseSmbCsv(bytes).find(row => row.id === '21255702')!;
@@ -58,5 +58,24 @@ describe('importação de condições SMB em PostgreSQL isolado', () => {
       .rejects.toThrow('PRICE_PLAN_INVALID');
     expect(await beginPriceImport(approved.token, lojaID, actorId)).toMatchObject({ status: 'COMPLETED', changed: 1 });
     expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).priceAuthority).toBe('ERP_SHEET');
+  });
+  it('oculta produto sem segundo valor e republica apos CSV corrigido', async () => {
+    const sourceMissing = parseSmbCsv(bytes).find(row => row.id === '14962695')!;
+    const product = await prisma.product.create({ data: { lojaID, userID: actorId,
+      name: 'Aguardando segundo valor', description: 'Teste isolado', imageUrl: '',
+      barcode: sourceMissing.codigo_barras, price: '159.99', stock: 2,
+      productVariants: { create: { size: 'Único', color: 'Padrão', stock: 2 } } } });
+    const first = await previewSmbPrices(bytes, lojaID, actorId);
+    expect(first.plan.entries.find(entry => entry.productId === product.id)?.afterHold).toBe('MISSING_SMB_SECOND_PRICE');
+    await beginPriceImport(first.token, lojaID, actorId);
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).publicationHoldReason).toBe('MISSING_SMB_SECOND_PRICE');
+    expect((await getProducts({ lojaId: lojaID, all: true })).some(item => item.id === product.id)).toBe(false);
+    const updatedCsv = Buffer.from(bytes.toString('utf8').replace(
+      /^(14962695;[^\n]*?;159\.99;)0\.00;/m, (_, prefix: string) => `${prefix}169.99;`));
+    const second = await previewSmbPrices(updatedCsv, lojaID, actorId);
+    expect(second.plan.entries.find(entry => entry.productId === product.id)?.afterHold).toBeNull();
+    await beginPriceImport(second.token, lojaID, actorId);
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).publicationHoldReason).toBeNull();
+    expect((await getProducts({ lojaId: lojaID, all: true })).some(item => item.id === product.id)).toBe(true);
   });
 });

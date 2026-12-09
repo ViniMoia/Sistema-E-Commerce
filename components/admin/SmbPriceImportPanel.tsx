@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-type Entry = { smbId: string; productId: string; before: { price: string; pixPrice: string | null }; after: { price: string; pixPrice: string | null }; beforeAuthority: string };
+type Entry = { smbId: string; productId: string; before: { price: string; pixPrice: string | null }; after: { price: string; pixPrice: string | null }; beforeAuthority: string; beforeHold: string | null; afterHold: string | null };
 type Preview = { token: string; plan: { operationId: string; fileHash: string; expiresAt: number; counts: { total: number; services: number; dual: number; single: number; candidates: number }; entries: Entry[]; excluded: Array<{ smbId: string; code: string }> } };
 type Progress = { id: string; status: string; nextChunk: number; chunkCount: number; changed: number };
 
@@ -46,6 +46,7 @@ export function SmbPriceImportPanel() {
   });
   const apply = () => run(async () => {
     if (!preview) return;
+    if (Date.now() > preview.plan.expiresAt) throw new Error('Prévia expirada. Gere uma nova prévia antes de aplicar.');
     const response = await fetch('/api/admin/products/import-smb-csv/apply', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: preview.token }),
     });
@@ -72,7 +73,7 @@ export function SmbPriceImportPanel() {
       <p className="text-sm">Arquivo: {preview.plan.fileHash}. Linhas: {preview.plan.counts.total}; serviços: {preview.plan.counts.services}; pares: {preview.plan.counts.dual}; únicos: {preview.plan.counts.single}; candidatos: {preview.plan.counts.candidates}; excluídos: {preview.plan.excluded.length}.</p>
       <p className="text-xs text-catalog-muted">Prévia válida até {new Date(preview.plan.expiresAt).toLocaleString('pt-BR')}.</p>
       <details><summary>Alterações e origem anterior ({preview.plan.entries.length})</summary>
-        <div className="max-h-64 overflow-auto text-xs font-mono">{preview.plan.entries.map(entry => <p key={entry.productId} className="border-b border-white/10 py-1">{entry.smbId} → {entry.productId}: {entry.before.price}/{entry.before.pixPrice ?? 'único'} ({entry.beforeAuthority}) → {entry.after.price}/{entry.after.pixPrice ?? 'único'}</p>)}</div>
+        <div className="max-h-64 overflow-auto text-xs font-mono">{preview.plan.entries.map(entry => <p key={entry.productId} className="border-b border-white/10 py-1">{entry.smbId} → {entry.productId}: {entry.before.price}/{entry.before.pixPrice ?? 'único'} ({entry.beforeAuthority}) → {entry.after.price}/{entry.after.pixPrice ?? 'único'}; {entry.afterHold ? 'ocultar da vitrine' : entry.beforeHold ? 'republicar na vitrine' : 'visível'}</p>)}</div>
       </details>
       <details><summary>Excluídos para revisão ({preview.plan.excluded.length})</summary>
         <div className="max-h-64 overflow-auto text-xs font-mono">{preview.plan.excluded.map((entry, index) => <p key={`${entry.smbId}:${index}`}>
@@ -82,7 +83,7 @@ export function SmbPriceImportPanel() {
         </p>)}</div>
       </details>
       {selectionDirty && <button type="button" disabled={busy} onClick={previewFile} className="rounded border border-catalog-gold px-4 py-2">Regerar prévia com seleção manual</button>}
-      {!progress && <button type="button" disabled={busy || selectionDirty || !preview.plan.entries.length || Date.now() > preview.plan.expiresAt} onClick={apply} className="rounded bg-catalog-gold text-black px-4 py-2 disabled:opacity-50">Confirmar aplicação local</button>}
+      {!progress && <button type="button" disabled={busy || selectionDirty || !preview.plan.entries.length} onClick={apply} className="rounded bg-catalog-gold text-black px-4 py-2 disabled:opacity-50">Confirmar aplicação local</button>}
     </div>}
     {progress && <div role="status" className="text-sm space-y-2">
       <p>Operação {progress.id}: {progress.status}. Partes {progress.nextChunk}/{progress.chunkCount}; produtos alterados {progress.changed}.</p>

@@ -32,6 +32,7 @@ export interface GetProductsFilters {
   limit?: number;
   cursor?: string;
   all?: boolean;
+  includeHeld?: boolean;
 }
 
 export interface CreateProductInput {
@@ -79,7 +80,7 @@ export interface UpdateProductInput {
  * Limite máximo rígido de 100 itens por página.
  */
 export async function getProducts(filters: GetProductsFilters = {}) {
-  const { name, minPrice, maxPrice, lojaId, brandSlug, tags, page, limit, cursor, all } = filters;
+  const { name, minPrice, maxPrice, lojaId, brandSlug, tags, page, limit, cursor, all, includeHeld } = filters;
 
   // Se all for true (usado pelo SSR interno da vitrine da loja), desativa o teto de paginação.
   // Caso contrário, impõe paginação protegida contra DoS (Finding SCL-001) com teto rígido de 100 itens.
@@ -88,6 +89,7 @@ export async function getProducts(filters: GetProductsFilters = {}) {
 
   const where: Prisma.ProductWhereInput = {
     retiredAt: null,
+    ...(!includeHeld ? { publicationHoldReason: null } : {}),
     ...(name ? { name: { contains: name, mode: "insensitive" } } : {}),
     ...((minPrice !== undefined || maxPrice !== undefined)
       ? {

@@ -8,14 +8,15 @@ const MAX_ROWS = 5_000;
 const MAX_FIELD = 65_536;
 const HEADER = ['id', 'codigo_barras', 'codigo_interno', 'descricao', 'unid', 'controle_estoque', 'preco_venda', 'preco_venda_2'];
 const FIRST_LOAD_REVIEW = new Set(['15101451', '15101467', '21552324', '21592055']);
-const RULE_VERSION = 'SMB_PRICE_CONDITIONS_2026_12_08';
+const RULE_VERSION = 'SMB_PRICE_PUBLICATION_2026_12_08';
 const POLICY_FINGERPRINT = createHash('sha256')
-  .update('PIX:1;WHATSAPP_PIX:1;BOLETO:1;CREDIT_CARD:2;FREIGHT:2')
+  .update('PIX:1;WHATSAPP_PIX:1;BOLETO:1;CREDIT_CARD:2;FREIGHT:2;MISSING_SECOND:HOLD')
   .digest('hex');
 
 export type PricePlanEntry = {
   smbId: string; productId: string; code: string; version: number;
   before: PricePair; beforeAuthority: ProductPriceAuthority;
+  beforeHold: string | null; afterHold: string | null;
   after: PricePair; overrideManual: boolean;
 };
 export type PricePlan = {
@@ -119,7 +120,7 @@ export async function previewSmbPrices(bytes: Uint8Array, lojaID: string, actorI
   const overrideSet = new Set(manualOverrideIds);
   const rows = parseSmbCsv(bytes, encoding);
   const products = await prisma.product.findMany({ where: { lojaID, retiredAt: null }, select: {
-    id: true, sku: true, barcode: true, price: true, pixPrice: true, priceAuthority: true, catalogVersion: true,
+    id: true, sku: true, barcode: true, price: true, pixPrice: true, priceAuthority: true, publicationHoldReason: true, catalogVersion: true,
   } });
   const localByCode = new Map<string, typeof products>();
   for (const product of products) {
@@ -161,7 +162,9 @@ export async function previewSmbPrices(bytes: Uint8Array, lojaID: string, actorI
     const matchedCode = codes.find(value => localByCode.get(value)?.some(candidate => candidate.id === product.id))!;
     entries.push({ smbId: row.id, productId: product.id, code: matchedCode, version: product.catalogVersion,
       before: { price: product.price.toFixed(2), pixPrice: product.pixPrice?.toFixed(2) ?? null },
-      beforeAuthority: product.priceAuthority, after, overrideManual: product.priceAuthority === ProductPriceAuthority.MANUAL });
+      beforeAuthority: product.priceAuthority, beforeHold: product.publicationHoldReason,
+      afterHold: row.preco_venda_2 === '0.00' ? 'MISSING_SMB_SECOND_PRICE' : null,
+      after, overrideManual: product.priceAuthority === ProductPriceAuthority.MANUAL });
   }
   entries.sort((a, b) => a.productId.localeCompare(b.productId));
   if (entries.length > 1_000) throw new Error('PRICE_PLAN_TOO_LARGE');

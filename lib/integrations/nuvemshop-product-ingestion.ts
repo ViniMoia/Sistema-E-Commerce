@@ -566,6 +566,7 @@ export async function ingestProductFromNuvemshop(
           price: new Prisma.Decimal(cardPrice.toFixed(2)),
           pixPrice: null,
           priceAuthority: remotePriceValid ? 'NUVEMSHOP_SINGLE' : 'LEGACY_UNCLASSIFIED',
+          publicationHoldReason: 'MISSING_SMB_SECOND_PRICE',
           lastPriceAppliedAt: remotePriceValid ? new Date() : null,
           ...(remotePriceValid ? { lastRemotePriceCheckedAt: new Date() } : {}),
           stock: 0, // will be updated from variants

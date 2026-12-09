@@ -25,11 +25,19 @@ export async function GET(request: Request) {
         { status: 404 }
       );
     }
+    const includeHeld = searchParams.get('includeHeld') === '1';
+    if (includeHeld) {
+      const guard = await requireAdmin();
+      if (guard instanceof NextResponse || guard.user.lojaID !== activeLoja.id) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
 
     // Sobrescreve o filtro lojaId com a loja ativa resolvida para segurança
     const products = await productService.getProducts({
       ...parsed.data,
       lojaId: activeLoja.id,
+      includeHeld,
     });
     return NextResponse.json(products, { status: 200 });
   } catch (error) {

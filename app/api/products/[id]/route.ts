@@ -34,6 +34,12 @@ export async function GET(_req: Request, context: RouteContext) {
     const activeLoja = await getLojaFromHeaders();
     if (!activeLoja) return NextResponse.json({ error: 'Loja não encontrada.' }, { status: 404 });
     const product = await productService.getProductById(params.id, activeLoja.id);
+    if (product.retiredAt || product.publicationHoldReason) {
+      const guard = await requireAdmin();
+      if (guard instanceof NextResponse || guard.user.lojaID !== activeLoja.id) {
+        return NextResponse.json({ error: 'PRODUCT_NOT_FOUND' }, { status: 404 });
+      }
+    }
     return NextResponse.json(product, { status: 200, headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     return handleServiceError(error);

@@ -38,7 +38,7 @@ export async function prepareCheckout(tx: Prisma.TransactionClient, params: Crea
   for (const input of params.items) {
     if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 99) throw new Error('CHECKOUT_QUANTITY_INVALID');
     const product = await tx.product.findUnique({ where: { id: input.productId }, include: { productVariants: true } });
-    if (!product || product.lojaID !== params.lojaID || product.retiredAt) throw new Error('CHECKOUT_PRODUCT_UNAVAILABLE');
+    if (!product || product.lojaID !== params.lojaID || product.retiredAt || product.publicationHoldReason) throw new Error('CHECKOUT_PRODUCT_UNAVAILABLE');
     const buffer = Math.max(0, product.stockBuffer ?? 1);
     const candidates = input.variantId ? product.productVariants.filter(v => v.id === input.variantId) : product.productVariants;
     const variant = resolveCatalogVariant(candidates, input.size, input.color, buffer);
