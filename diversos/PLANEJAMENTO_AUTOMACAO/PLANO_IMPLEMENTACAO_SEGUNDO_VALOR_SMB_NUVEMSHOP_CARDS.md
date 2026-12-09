@@ -108,6 +108,8 @@ O plano altera o boleto para cobrar a condição 1 quando existir um par duplo e
 
 **Prévia do catálogo completo:** `npm run dev:segundo-valor:catalogo-local` lê apenas os campos públicos de catálogo da loja de origem fixada em `scripts/sync-main-hml-freight-settings.mjs`, em transação `REPEATABLE READ READ ONLY`, sem consultar vendas, contas ou credenciais da loja. A URL de origem é obtida de `.env` somente pelo processo de preparação e não é repassada ao servidor temporário. Produtos, variantes, marcas e categorias são copiados para PostgreSQL descartável; o CSV em `material/dados/CSV/segundo_valor/08.12.2026/produtos.csv` é então aplicado apenas nesse banco pelo importador normal, preservando suas exclusões e auditoria. Essa prévia reflete um retrato do banco de origem, não uma consulta em tempo real à API da Nuvemshop. Gateway e workers remotos seguem desativados. Encerrar o comando descarta a cópia local.
 
+**Ensaio do alvo de homologação:** `npm run dev:segundo-valor:homologacao-local` usa o mesmo processo descartável, mas lê somente o catálogo da loja de homologação fixada em `scripts/import-jt-homologation.mjs`, com a URL não agrupada de `.env.homologacao`. O banco de homologação permanece em transação somente leitura; todos os preços do CSV são aplicados apenas à cópia descartável. Esse ensaio não substitui backup restaurável, conferência do deployment efetivo nem canário no ambiente de homologação.
+
 ## 4. Sequência de implementação futura
 
 ```mermaid

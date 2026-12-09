@@ -24,21 +24,24 @@ const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
 const digest = o => createHash('sha256').update(JSON.stringify(o)).digest('hex');
 function check(ok, code) { if (!ok) throw new Error(code); }
 
-export async function readCatalog(db) {
+export async function readCatalog(db, storeId = SOURCE_ID) {
+  const expectedSlug = storeId === SOURCE_ID ? 'continental-prototipo'
+    : storeId === STORE_ID ? 'continental-homologacao' : null;
+  check(expectedSlug, 'SOURCE_SCOPE_INVALID');
   return db.$transaction(async tx => {
     await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
     await tx.$executeRawUnsafe("SET LOCAL statement_timeout='20s'");
     const [scope] = await tx.$queryRawUnsafe("SELECT current_setting('transaction_read_only') AS ro");
-    const [store] = await tx.$queryRawUnsafe('SELECT id,slug FROM public."Loja" WHERE id=$1', SOURCE_ID);
-    check(scope.ro === 'on' && store?.slug === 'continental-prototipo', 'SOURCE_SCOPE_INVALID');
-    const read = async (sql, fields) => (await tx.$queryRawUnsafe(sql, SOURCE_ID)).map(row => pick(row, fields));
+    const [store] = await tx.$queryRawUnsafe('SELECT id,slug FROM public."Loja" WHERE id=$1', storeId);
+    check(scope.ro === 'on' && store?.slug === expectedSlug, 'SOURCE_SCOPE_INVALID');
+    const read = async (sql, fields) => (await tx.$queryRawUnsafe(sql, storeId)).map(row => pick(row, fields));
     const products = await read('SELECT * FROM public."Product" WHERE "lojaID"=$1 ORDER BY id', productFields);
     const variants = await read('SELECT v.* FROM public."ProductVariants" v JOIN public."Product" p ON p.id=v."ProductID" WHERE p."lojaID"=$1 ORDER BY v.id', variantFields);
     const brands = await read('SELECT * FROM public."Brand" WHERE "lojaID"=$1 ORDER BY id', brandFields);
     const categories = await read('SELECT * FROM public."CategoryTag" WHERE "lojaID"=$1 ORDER BY id', categoryFields);
     const links = await read('SELECT t.* FROM public."ProductCategoryTag" t JOIN public."Product" p ON p.id=t."productID" WHERE p."lojaID"=$1 ORDER BY t."productID",t."categoryTagID"', ['productID', 'categoryTagID']);
     // Convert Decimal values before hashing/saving: same hash after JSON roundtrip.
-    return JSON.parse(JSON.stringify({ sourceId: SOURCE_ID, readOnly: true, products, variants, brands, categories, links }));
+    return JSON.parse(JSON.stringify({ sourceId: storeId, readOnly: true, products, variants, brands, categories, links }));
   }, { isolationLevel: 'RepeatableRead', timeout: 60000 });
 }
 

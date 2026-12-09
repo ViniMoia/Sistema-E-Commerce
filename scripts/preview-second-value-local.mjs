@@ -9,13 +9,15 @@ import { command, provisionPostgres } from './lib/disposable-postgres.mjs';
 import { copyIsolatedProject, discardIsolatedProject } from './lib/isolated-project.mjs';
 import { readCatalog } from './import-main-hml-catalog.mjs';
 import { sourceUrl } from './sync-main-hml-freight-settings.mjs';
+import { targetUrl, STORE_ID } from './import-jt-homologation.mjs';
 
-// Default: two synthetic products. --catalogo-local reads only the pinned
-// origin catalog, then copies public catalog fields into disposable PostgreSQL.
+// Default: two synthetic products. Catalog modes read only a pinned source
+// store, then copy public catalog fields into disposable PostgreSQL.
 // Neither mode enables real payments or the remote catalog worker.
 const port = 3100;
-const catalogMode = process.argv.slice(2).length === 1 && process.argv[2] === '--catalogo-local';
-if (process.argv.slice(2).length && !catalogMode) throw new Error('Argumento de prévia inválido.');
+const mode = process.argv[2];
+const catalogMode = mode === '--catalogo-local' || mode === '--catalogo-homologacao-local';
+if (process.argv.length > 3 || (mode && !catalogMode)) throw new Error('Argumento de prévia inválido.');
 const adminEmail = 'admin.segundo.valor@local.invalid';
 const adminPassword = 'SegundoValorLocal123!';
 let fixture;
@@ -87,14 +89,16 @@ process.once('SIGTERM', () => { void close().finally(() => process.exit(0)); });
 try {
   let sourceCatalog;
   if (catalogMode) {
-    const localEnv = parseEnv(await fs.readFile('.env', 'utf8'));
+    const homologation = mode === '--catalogo-homologacao-local';
+    const localEnv = parseEnv(await fs.readFile(homologation ? '.env.homologacao' : '.env', 'utf8'));
     const sourceDb = new PrismaClient({ datasources: { db: {
-      url: sourceUrl(localEnv.DIRECT_URL ?? localEnv.DATABASE_URL),
+      url: homologation ? targetUrl(localEnv.DATABASE_URL_UNPOOLED)
+        : sourceUrl(localEnv.DIRECT_URL ?? localEnv.DATABASE_URL),
     } }, log: [] });
-    try { sourceCatalog = await readCatalog(sourceDb); }
+    try { sourceCatalog = await readCatalog(sourceDb, homologation ? STORE_ID : undefined); }
     finally { await sourceDb.$disconnect(); }
     if (sourceCatalog.products.length < 1 || sourceCatalog.products.length > 2000) throw new Error('Catálogo de origem fora do limite da prévia.');
-    process.stdout.write(`Catálogo de origem lido somente para cópia local: ${sourceCatalog.products.length} produtos.\n`);
+    process.stdout.write(`Catálogo de ${homologation ? 'homologação' : 'origem'} lido somente para cópia local: ${sourceCatalog.products.length} produtos.\n`);
   }
   fixture = await provisionPostgres();
   const env = { ...fixture.env, NODE_ENV: 'development',
