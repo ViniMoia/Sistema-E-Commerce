@@ -7,6 +7,7 @@
     "dev:segundo-valor:local": "node scripts/preview-second-value-local.mjs",
     "dev:segundo-valor:catalogo-local": "node scripts/preview-second-value-local.mjs --catalogo-local",
     "dev:segundo-valor:homologacao-local": "node scripts/preview-second-value-local.mjs --catalogo-homologacao-local",
+    "test:segundo-valor:backup-homologacao": "node scripts/rehearse-second-value-hml-backup.mjs",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint .",

@@ -110,6 +110,8 @@ O plano altera o boleto para cobrar a condição 1 quando existir um par duplo e
 
 **Ensaio do alvo de homologação:** `npm run dev:segundo-valor:homologacao-local` usa o mesmo processo descartável, mas lê somente o catálogo da loja de homologação fixada em `scripts/import-jt-homologation.mjs`, com a URL não agrupada de `.env.homologacao`. O banco de homologação permanece em transação somente leitura; todos os preços do CSV são aplicados apenas à cópia descartável. Esse ensaio não substitui backup restaurável, conferência do deployment efetivo nem canário no ambiente de homologação.
 
+**Backup e restauração ensaiados em 08/12/2026:** `npm run test:segundo-valor:backup-homologacao` lê a base fixada de homologação com sessão PostgreSQL somente leitura, grava um dump criptografado no perfil privado do operador, restaura em PostgreSQL 18 descartável e aplica a migration apenas nessa cópia. O dump Neon contém parâmetros `pg_attver`; o ensaio remove essas instruções somente do SQL restaurado, preservando o backup original. O resultado e o hash estão em `trabalho_em_dupla/evidencias/L-SEGUNDO-VALOR-P7-PRONTIDAO-2026-12-08.json`. Repetir o ensaio antes de qualquer gravação futura na homologação, pois a base pode mudar.
+
 ## 4. Sequência de implementação futura
 
 ```mermaid

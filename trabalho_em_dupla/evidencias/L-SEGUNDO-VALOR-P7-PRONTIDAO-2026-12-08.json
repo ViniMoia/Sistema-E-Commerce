@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-08",
+  "timezone": "America/Sao_Paulo",
+  "state": "PREPARATION_ONLY",
+  "codeRevision": "f747095",
+  "remoteMainRevision": "ce9f6e8e271157b4e337a897915502cdb1f3626f",
+  "remoteHomologationRevision": "ce9f6e8e271157b4e337a897915502cdb1f3626f",
+  "remoteWrites": false,
+  "databaseWrites": "disposable_local_postgres_only",
+  "catalog": {
+    "origin": { "products": 522, "nuvemshopLinked": 521 },
+    "homologation": {
+      "storeSlug": "continental-homologacao",
+      "products": 521,
+      "nuvemshopLinked": 520,
+      "dualPriceProducts": 0,
+      "priceAuthorityColumnPresent": false,
+      "latestMigration": "20261111120000_add_dual_prices_and_hero_fields",
+      "paymentMethodsEnabled": ["PIX", "CREDIT_CARD", "BOLETO"]
+    },
+    "originVsHomologation": {
+      "commonProductIds": 518,
+      "originOnly": 4,
+      "homologationOnly": 3,
+      "priceDifferencesAmongCommon": 0,
+      "stockDifferencesAmongCommon": 0
+    },
+    "nuvemshopReadOnlyScan": {
+      "products": 575,
+      "pages": 6,
+      "translationComplete": true,
+      "issues": 0,
+      "publishedProductsNotLinkedInHomologation": 55,
+      "homologationLinksMissingRemotely": 0,
+      "productsWithDifferentVariantPrices": 0,
+      "productsWithVariantPriceOfOneCent": 35,
+      "atomicSnapshot": false
+    },
+    "isolatedVisualPreview": {
+      "copiedProducts": 522,
+      "csvCandidatesAppliedLocally": 509,
+      "csvRowsExcluded": 69,
+      "dualPriceProducts": 462,
+      "singlePriceProducts": 60
+    },
+    "isolatedHomologationPreview": {
+      "copiedProducts": 521,
+      "csvCandidatesAppliedLocally": 509,
+      "csvRowsExcluded": 69,
+      "dualPriceProducts": 462,
+      "singlePriceProducts": 59,
+      "homologationDatabaseChanged": false
+    }
+  },
+  "csv": {
+    "path": "material/dados/CSV/segundo_valor/08.12.2026/produtos.csv",
+    "sha256": "95923c433f9de9f4bbd54294ab8032f2635effcb32e968118ee9110694b7c448"
+  },
+  "migration": {
+    "name": "20261208180000_product_price_authority_import",
+    "sha256": "8a590b4adaee6a0902e7f262efbe629b870336a654ab5ea0be4c7e6714a10328",
+    "appliedToHomologation": false,
+    "isolatedMigrationTest": "PASSED",
+    "isolatedProductionBuild": "PASSED"
+  },
+  "homologationBackupRehearsal": {
+    "result": "PASSED",
+    "sourceReadOnly": true,
+    "encryptedBackup": "LOCALAPPDATA/logic-audit-backups/81cccd9c83979c9b495c2f5133d53ee2/homologation.dump.enc",
+    "format": "pg_dump_custom_aes_256_gcm_dpapi_key",
+    "dumpBytes": 458635,
+    "dumpSha256": "9d4a408e0577670300e893e108faf24ca1b5b595d674394fc2da6a66d41e4ea1",
+    "restoreTarget": "disposable_postgres_18",
+    "neonPgAttverDirectivesRemovedFromCloneOnly": 5,
+    "migrationAppliedOnClone": true,
+    "businessDataPreserved": true,
+    "cloneCounts": { "products": 521, "variants": 522, "orders": 13 },
+    "homologationWrites": false
+  },
+  "reader": {
+    "v1SparseFieldsetCorrection": "98c514b",
+    "liveGetScan": "PASSED",
+    "unitTests": "38_PASSED",
+    "reason": "v1 rejects top-level price and promotional_price in the product sparse fieldset; variant prices remain available inside variants"
+  },
+  "workQueuesInHomologation": {
+    "catalogCommands": 0,
+    "paymentConfirmationEmailReady": 1,
+    "paymentInboxReady": 5,
+    "liveLeases": 0
+  },
+  "remainingGates": [
+    "Confirm effective deployed revision, flags, cron and active consumers in homologation",
+    "Reconcile 55 published remote products absent from homologation without automatic one-cent pricing",
+    "Generate a fresh CSV preview against homologation and review exclusions and four flagged SMB IDs",
+    "Confirm CSV freshness, stable SMB IDs and product variants with distinct prices",
+    "Run a small single-price and dual-price canary, then verify catalog, cart, checkout, stock and audit",
+    "Enable catalog worker only after financial and catalog queue transition is verified"
+  ],
+  "productionDeploymentApproved": false,
+  "homologationPriceLoadApproved": false
+}
