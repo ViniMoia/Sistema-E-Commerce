@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-10",
+  "branch": "bloqueio_publicacao_smb",
+  "candidateRevision": "7e11d88",
+  "state": "LOCAL_READY_HML_WRITE_NOT_AUTHORIZED",
+  "localChecks": {
+    "isolatedProductionBuild": "PASSED",
+    "hmlPreviewDatabaseGuardTest": "PASSED",
+    "typescript": "PASSED"
+  },
+  "homologationReadOnlyPreflight": {
+    "storeIdMatched": true,
+    "storeSlug": "continental-homologacao",
+    "products": 521,
+    "latestAppliedMigration": "20261111120000_add_dual_prices_and_hero_fields",
+    "pendingMigrations": [
+      "20261208180000_product_price_authority_import",
+      "20261208220000_product_publication_hold"
+    ]
+  },
+  "restoredBackup": {
+    "location": "LOCALAPPDATA/logic-audit-backups/673ff1f86e22637d3d47517c0dfc3613",
+    "dumpBytes": 458635,
+    "dumpSha256": "fd07f9ed3644a74242fa4d0b21e7144c51fbc298f778fcab7fa4a3aec1bba5b1",
+    "migrationAppliedOnDisposableClone": true,
+    "businessDataPreserved": true,
+    "products": 521,
+    "variants": 522,
+    "orders": 13
+  },
+  "sharedDatabaseWrites": false,
+  "remotePush": false,
+  "vercelBuildStarted": false,
+  "blocker": "AUTO_REVIEW_REJECTED_HOMOLOGATION_SCHEMA_WRITE_WITHOUT_EXPLICIT_APPROVAL"
+}
