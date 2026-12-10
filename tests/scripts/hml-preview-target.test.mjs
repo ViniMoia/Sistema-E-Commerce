@@ -5,6 +5,7 @@ import guard from '../../scripts/lib/hml-preview-target.cjs';
 const preview = {
   VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'homologacao_teste',
   DATABASE_URL: 'postgresql://user:private@ep-blue-feather-b6l24gbu-pooler.c-2.sa-east-1.aws.neon.tech/neondb?sslmode=require',
+  APP_MAINTENANCE_MODE: 'true',
 };
 
 test('preview de homologacao aceita somente o destino Neon fixado', () => {
@@ -19,4 +20,8 @@ test('preview de homologacao aceita somente o destino Neon fixado', () => {
   assert.throws(() => guard.verifyHmlPreviewTarget({ ...preview,
     DIRECT_URL: 'postgresql://user:private@other.example/neondb?sslmode=require' }),
   /DIRECT_URL_NOT_HOMOLOGATION/);
+  assert.throws(() => guard.verifyHmlPreviewTarget({ ...preview, APP_MAINTENANCE_MODE: 'false' }),
+    /HML_PREVIEW_MAINTENANCE_REQUIRED/);
+  assert.throws(() => guard.verifyHmlPreviewTarget({ ...preview, SMB_PRICE_IMPORT_ENABLED: '1' }),
+    /HML_PREVIEW_NEW_WORKERS_MUST_BE_DISABLED/);
 });

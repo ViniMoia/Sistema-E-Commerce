@@ -12,6 +12,9 @@ export async function copyIsolatedProject({ copyDependencies = false, linkDepend
       try { await fs.cp(path.resolve(entry), path.join(directory, entry), { recursive: true }); }
       catch (error) { if (error.code !== 'ENOENT') throw error; }
     }
+    await fs.mkdir(path.join(directory, 'scripts', 'lib'), { recursive: true });
+    await fs.copyFile(path.resolve('scripts/lib/hml-preview-target.cjs'),
+      path.join(directory, 'scripts', 'lib', 'hml-preview-target.cjs'));
     if (copyDependencies) {
       // Materialize dependencies so file tracing cannot rely on a workspace
       // junction. No install/generate operation mutates the original packages.

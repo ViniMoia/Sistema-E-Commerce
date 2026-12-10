@@ -20,6 +20,12 @@ function verifyHmlPreviewTarget(env) {
       throw new Error(`${name}_NOT_HOMOLOGATION`);
     }
   }
+  if (env.APP_MAINTENANCE_MODE !== 'true') throw new Error('HML_PREVIEW_MAINTENANCE_REQUIRED');
+  if (env.SMB_PRICE_IMPORT_ENABLED === '1' ||
+      env.NUVEMSHOP_CATALOG_WORKER_ENABLED === 'true' ||
+      env.NUVEMSHOP_CATALOG_RECONCILE_ENABLED === 'true') {
+    throw new Error('HML_PREVIEW_NEW_WORKERS_MUST_BE_DISABLED');
+  }
   return 'HML_PREVIEW_DATABASE_VERIFIED';
 }
 
