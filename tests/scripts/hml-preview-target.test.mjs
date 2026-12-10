@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import guard from '../../scripts/lib/hml-preview-target.cjs';
+
+const preview = {
+  VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'homologacao_teste',
+  DATABASE_URL: 'postgresql://user:private@ep-blue-feather-b6l24gbu-pooler.c-2.sa-east-1.aws.neon.tech/neondb?sslmode=require',
+};
+
+test('preview de homologacao aceita somente o destino Neon fixado', () => {
+  assert.equal(guard.verifyHmlPreviewTarget(preview), 'HML_PREVIEW_DATABASE_VERIFIED');
+  assert.throws(() => guard.verifyHmlPreviewTarget({ ...preview,
+    DATABASE_URL: 'postgresql://user:private@other.example/neondb?sslmode=require' }),
+  /DATABASE_URL_NOT_HOMOLOGATION/);
+  assert.throws(() => guard.verifyHmlPreviewTarget({ ...preview, VERCEL_GIT_COMMIT_REF: '' }),
+    /PREVIEW_BRANCH_UNKNOWN/);
+  assert.throws(() => guard.verifyHmlPreviewTarget({ ...preview, VERCEL_ENV: 'production' }),
+    /HML_BRANCH_MUST_BE_PREVIEW/);
+  assert.throws(() => guard.verifyHmlPreviewTarget({ ...preview,
+    DIRECT_URL: 'postgresql://user:private@other.example/neondb?sslmode=require' }),
+  /DIRECT_URL_NOT_HOMOLOGATION/);
+});

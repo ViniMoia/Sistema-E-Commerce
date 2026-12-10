@@ -1,3 +1,7 @@
+const { verifyHmlPreviewTarget } = require('./scripts/lib/hml-preview-target.cjs');
+const hmlTargetCheck = verifyHmlPreviewTarget(process.env);
+if (hmlTargetCheck === 'HML_PREVIEW_DATABASE_VERIFIED') console.log('[build] HML_PREVIEW_DATABASE_VERIFIED');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
