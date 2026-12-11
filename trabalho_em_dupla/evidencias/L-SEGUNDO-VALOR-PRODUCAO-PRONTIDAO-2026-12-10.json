@@ -7,6 +7,10 @@
   "candidateBranch": "bloqueio_publicacao_smb",
   "sourceReadOnly": true,
   "productionWrites": false,
+  "approvedDecisions": {
+    "hideThirteenUnmatchedProducts": true,
+    "source": "Aprovacao explicita do responsavel na conversa de 10/12/2026"
+  },
   "csvSha256": "95923c433f9de9f4bbd54294ab8032f2635effcb32e968118ee9110694b7c448",
   "productionCatalog": {
     "storeId": "536bfa58-0531-49e8-9209-3a046281e516",
@@ -69,7 +73,6 @@
   "requiredBeforeRelease": [
     "Confirm effective Vercel Production and external worker settings; local .env is not evidence of deployed configuration",
     "Fresh production read-only preview, backup and restore immediately before the maintenance window",
-    "Review and approve the 13 active catalog products without unique CSV match",
     "Run audited schema reconciliation and migrations in production during an authorized maintenance window",
     "Apply and verify the CSV, visibility holds and gateway method activation in stages",
     "Verify production payment credentials and canary without charging an unintended real customer"

@@ -1,6 +1,6 @@
 # Publicação do segundo valor em produção — pacote para revisão
 
-**Estado em 10/12/2026:** preparação e ensaio concluídos; nenhuma publicação ou gravação no banco comercial. A promoção ainda depende de revisão da configuração efetiva da Vercel, decisão sobre 13 produtos e janela autorizada. A validação visual aceita pelo responsável ocorreu em uma cópia local descartável; a Preview Vercel de homologação continua em manutenção.
+**Estado em 10/12/2026:** preparação e ensaio concluídos; nenhuma publicação ou gravação no banco comercial. O responsável aprovou manter ocultos os 13 produtos sem correspondência única no CSV. A promoção ainda depende da configuração efetiva da Vercel e de janela autorizada. A validação visual aceita pelo responsável ocorreu em uma cópia local descartável; a Preview Vercel de homologação continua em manutenção.
 
 ## Evidência real coletada
 
@@ -19,7 +19,7 @@
 
 A [prévia completa por produto](../../artifacts/production-release/second-value-preview-2026-12-10.json) contém identificação, preço anterior/proposto e exclusões. Ela fica em `artifacts/`, ignorado pelo Git, por incluir preços comerciais. Foi gerada por `npm run preview:segundo-valor:producao`, que fixa a conexão comercial e executa transação `REPEATABLE READ READ ONLY`. A [evidência resumida](../../trabalho_em_dupla/evidencias/L-SEGUNDO-VALOR-PRODUCAO-PRONTIDAO-2026-12-10.json) registra os gates. Não interpretar as contagens como estado futuro imutável: repetir a prévia antes da janela.
 
-Os 13 produtos sem correspondência incluem oito serviços, três cadastros de teste alheios ao CSV, `V-LEATHER 50ML` com identidade SMB ambígua e `Aspirador de Pó` sem vínculo inequívoco. A proposta é ocultá-los com `publicationHoldReason = 'UNMATCHED_SMB_CSV_REVIEW'` durante a manutenção, registrando IDs/valores anteriores e auditoria individual. Eles só voltam após revisão do vínculo; a regra automática de reexibição com novo segundo valor vale para os 52 produtos associados ao CSV.
+Os 13 produtos sem correspondência incluem oito serviços, três cadastros de teste alheios ao CSV, `V-LEATHER 50ML` com identidade SMB ambígua e `Aspirador de Pó` sem vínculo inequívoco. O responsável aprovou ocultá-los com `publicationHoldReason = 'UNMATCHED_SMB_CSV_REVIEW'` durante a manutenção, registrando IDs/valores anteriores e auditoria individual. Eles só voltam após revisão do vínculo; a regra automática de reexibição com novo segundo valor vale para os 52 produtos associados ao CSV.
 
 ## Divergência de migrations e ensaio
 
@@ -57,6 +57,6 @@ O comando de dados aceita quatro parâmetros `--report=<arquivo>`, `--backup-id=
 
 ## Decisões para o aceite da publicação
 
-- Aprovar a ocultação temporária dos 13 produtos sem correspondência, além dos 52 sem segundo valor.
+- **Aprovado pelo responsável em 10/12/2026:** ocultação temporária dos 13 produtos sem correspondência, além dos 52 sem segundo valor.
 - Confirmar quais métodos PIX, cartão e boleto devem ser ativados na produção e fornecer evidência da configuração efetiva do gateway, sem compartilhar chaves em texto.
 - Aprovar a janela e o commit exato após a revisão do pacote. Até lá, `main` e o banco comercial permanecem somente leitura.
