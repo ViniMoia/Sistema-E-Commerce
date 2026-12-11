@@ -1,8 +1,8 @@
  # Plano de implementação — segundo valor SMB, Nuvemshop e cards
 
-**Data:** 08/12/2026. **Estado em 10/12/2026:** implementação local, migrations e primeira carga CSV concluídas na homologação. Preview Vercel permanece em manutenção; validação integrada e liberação ainda pendentes. Evidência: `trabalho_em_dupla/evidencias/L-SEGUNDO-VALOR-P7-CARGA-HOMOLOGACAO-2026-12-10.json`.
+**Data:** 08/12/2026. **Estado em 10/12/2026:** implementação local, migrations e primeira carga CSV concluídas na homologação. Preview Vercel permanece em manutenção; validação integrada e liberação ainda pendentes. A preparação de produção, com leitura do banco comercial e restauração/migrations em clone, está em [roteiro de publicação](./ROTEIRO_PUBLICACAO_SEGUNDO_VALOR_PRODUCAO_2026-12-10.md). Nenhuma gravação foi feita em produção. Evidência da carga de homologação: `trabalho_em_dupla/evidencias/L-SEGUNDO-VALOR-P7-CARGA-HOMOLOGACAO-2026-12-10.json`.
 
-Este plano concretiza a [spec revisada](./SPEC_SEGUNDO_VALOR_SMB_NUVEMSHOP_CARDS.md). As etapas abaixo descrevem trabalho futuro. Nesta preparação foram lidos código, documentos e o CSV; somente este documento foi criado. Não houve consulta a banco ou à API comercial, execução de testes da aplicação, alteração do CSV ou mudança de configuração.
+Este plano concretiza a [spec revisada](./SPEC_SEGUNDO_VALOR_SMB_NUVEMSHOP_CARDS.md). A análise original de 08/12/2026 usou código, documentos e o CSV sem consulta ao banco comercial. As atividades posteriores estão registradas nas evidências de homologação e no roteiro de produção acima; este documento preserva o contrato e as dependências da implementação.
 
 ## 1. Fontes e limites da análise
 
@@ -273,4 +273,4 @@ Gates previstos, executados apenas na implementação: `npx tsc --noEmit`; `npm 
 
 O resultado esperado da implementação será um importador recorrente que transforma as duas condições SMB em preços cobrados corretamente, preserva sua origem diante de webhooks e oferece histórico/revisão de conflitos. O aceite depende da correspondência atual com o banco e da política comercial confirmada; as 512 linhas de preço duplo do CSV não são promessa de 512 alterações no catálogo.
 
-**Próxima ação, somente quando houver autorização para implementar:** iniciar P0 e o pacote A; não aplicar diretamente o CSV ou habilitar consumidores a partir deste documento.
+**Próxima ação em 10/12/2026:** revisar o pacote de publicação de produção, confirmar os 13 produtos sem vínculo e a configuração efetiva de pagamentos/execução. A publicação comercial exige janela e aceite do commit exato; o ensaio em clone não autoriza aplicar migrations ou CSV no banco comercial.

@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-10",
+  "state": "REVIEW_PACKAGE_READY_PRODUCTION_NOT_RELEASED",
+  "remoteMainRevision": "ce9f6e8e271157b4e337a897915502cdb1f3626f",
+  "remoteHomologationRevision": "59e61492dc982feb2f1aecee888a0fcfdc19bdd3",
+  "candidateBranch": "bloqueio_publicacao_smb",
+  "sourceReadOnly": true,
+  "productionWrites": false,
+  "csvSha256": "95923c433f9de9f4bbd54294ab8032f2635effcb32e968118ee9110694b7c448",
+  "productionCatalog": {
+    "storeId": "536bfa58-0531-49e8-9209-3a046281e516",
+    "slug": "continental-prototipo",
+    "products": 522,
+    "variants": 528,
+    "orders": 24,
+    "csvRows": 578,
+    "matchedCandidates": 509,
+    "dualPrice": 457,
+    "singlePriceToHide": 52,
+    "unmatchedActiveProductsForReview": 13,
+    "excludedCsvRows": {
+      "SERVICE": 8,
+      "FIRST_LOAD_REVIEW": 4,
+      "NOT_IN_CATALOG": 57
+    },
+    "effectivePaymentMethods": {
+      "pix": false,
+      "creditCard": false,
+      "boleto": false
+    }
+  },
+  "migrationInventory": {
+    "lastApplied": "20261003000000_complete_runtime_schema",
+    "pendingInRepository": 18,
+    "interrupted": "20261004000000_commerce_contracts_expansion",
+    "interruptedStartedAt": "2026-11-30T23:01:49.459Z",
+    "existingColumnsReconciledOnClone": 18,
+    "existingColumnDefinitionsComparedWithHomologation": 18,
+    "definitionMismatches": 0,
+    "nullCartStoreLinks": 3,
+    "nullCartItemStoreLinks": 1,
+    "reconciledOnlyOnClone": [
+      "20261004000000_commerce_contracts_expansion",
+      "20261005000000_purchase_tenant_scope",
+      "20261005020000_order_command_receipts",
+      "20261005030000_catalog_revision",
+      "20261005050000_loyalty_lot_accounting",
+      "20261005070000_freight_authority",
+      "20261005080000_payment_plan_authority",
+      "20261005090000_checkout_intent_authority"
+    ]
+  },
+  "restoredBackupRehearsal": {
+    "runId": "5ecbe7267e913fdf8a43dfb7aaa0b987",
+    "privateLocation": "LOCALAPPDATA/logic-audit-backups/5ecbe7267e913fdf8a43dfb7aaa0b987",
+    "dumpSha256": "0a16742c0b30c3ffdabae0e7c0e57e0e19d795e570801ccd81f909b57ff861c0",
+    "restorePassed": true,
+    "migrationsPassedOnClone": true,
+    "businessDataPreserved": true,
+    "httpSmokeCasesPassed": 7,
+    "cloneCsvImported": 509,
+    "cloneCsvPriceHolds": 52,
+    "cloneUnmatchedReviewHolds": 13,
+    "cloneReviewHoldAuditRows": 13,
+    "cloneInventoryAndOrdersPreservedAfterImport": true,
+    "productionReady": false
+  },
+  "requiredBeforeRelease": [
+    "Confirm effective Vercel Production and external worker settings; local .env is not evidence of deployed configuration",
+    "Fresh production read-only preview, backup and restore immediately before the maintenance window",
+    "Review and approve the 13 active catalog products without unique CSV match",
+    "Run audited schema reconciliation and migrations in production during an authorized maintenance window",
+    "Apply and verify the CSV, visibility holds and gateway method activation in stages",
+    "Verify production payment credentials and canary without charging an unintended real customer"
+  ]
+}
