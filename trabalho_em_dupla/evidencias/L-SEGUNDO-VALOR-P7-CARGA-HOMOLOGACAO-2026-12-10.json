@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-10",
+  "environment": "homologacao_teste",
+  "scope": "CSV SMB somente no banco de homologacao; Preview Vercel permanece em manutencao",
+  "codeRevision": "59e6149",
+  "csvSha256": "95923c433f9de9f4bbd54294ab8032f2635effcb32e968118ee9110694b7c448",
+  "backup": {
+    "runId": "f7c7160747eaa49479926394e5d7b203",
+    "sourceReadOnly": true,
+    "restoredOnDisposableDatabase": true,
+    "migrationAppliedOnClone": true,
+    "businessDataPreserved": true
+  },
+  "readOnlyPreview": {
+    "products": 521,
+    "candidates": 509,
+    "toHide": 52,
+    "excluded": {
+      "SERVICE": 8,
+      "FIRST_LOAD_REVIEW": 4,
+      "NOT_IN_CATALOG": 57
+    }
+  },
+  "import": {
+    "operationId": "88fa675f-21cd-45b3-9100-4872ec80c6ee",
+    "status": "COMPLETED",
+    "changed": 509,
+    "hidden": 52,
+    "postApplyProducts": 521,
+    "postApplyVariants": 522,
+    "postApplyOrders": 13,
+    "productStockPreserved": true,
+    "variantStockPreserved": true
+  },
+  "productionWrites": false,
+  "nuvemshopCommercialWrites": false,
+  "vercelMaintenanceChanged": false,
+  "remaining": "Validacao integrada da Preview e liberacao de manutencao exigem etapa posterior. Os quatro IDs FIRST_LOAD_REVIEW continuam fora da carga automatica."
+}
