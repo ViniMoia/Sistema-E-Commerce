@@ -4,7 +4,8 @@
   "state": "REVIEW_PACKAGE_READY_PRODUCTION_NOT_RELEASED",
   "remoteMainRevision": "ce9f6e8e271157b4e337a897915502cdb1f3626f",
   "remoteHomologationRevision": "59e61492dc982feb2f1aecee888a0fcfdc19bdd3",
-  "candidateBranch": "bloqueio_publicacao_smb",
+  "candidateBranch": "segundo_valor_smb",
+  "candidateBranchPreviousName": "bloqueio_publicacao_smb",
   "sourceReadOnly": true,
   "productionWrites": false,
   "approvedDecisions": {

@@ -27,7 +27,7 @@ test('preview de homologacao aceita somente o destino Neon fixado', () => {
 });
 
 test('branch de passagem exige a mesma configuracao segura da homologacao', () => {
-  const handoffPreview = { ...preview, VERCEL_GIT_COMMIT_REF: 'bloqueio_publicacao_smb' };
+  const handoffPreview = { ...preview, VERCEL_GIT_COMMIT_REF: 'segundo_valor_smb' };
   assert.equal(guard.verifyHmlPreviewTarget(handoffPreview), 'HML_PREVIEW_DATABASE_VERIFIED');
   assert.throws(() => guard.verifyHmlPreviewTarget({ ...handoffPreview, DATABASE_URL: '' }),
     /DATABASE_URL_INVALID/);

@@ -2,13 +2,13 @@
 
 **Data:** 11/12/2026
 **Repositório:** `ViniMoia/Sistema-E-Commerce`
-**Branch de trabalho:** `bloqueio_publicacao_smb`
+**Branch de trabalho:** `segundo_valor_smb` (antes `bloqueio_publicacao_smb`)
 **Base comercial conhecida:** `origin/main` em `ce9f6e8e271157b4e337a897915502cdb1f3626f`
 **Homologação remota conhecida:** `origin/homologacao_teste` em `59e61492dc982feb2f1aecee888a0fcfdc19bdd3`
 
 ## Ponto de partida
 
-Obtenha a branch `bloqueio_publicacao_smb` do GitHub e revise seu histórico e o diff completo contra `origin/main`. Ela inclui, além do segundo valor, trabalho de carrossel, frete e integração de catálogo. O código e os ensaios estão versionados; **não houve publicação do segundo valor no banco comercial, merge em `main` nem abertura da loja comercial com os novos preços**. A aprovação do responsável para ocultar os 13 produtos sem correspondência única no CSV foi registrada no pacote. Não há aprovação para executar a publicação comercial sem nova conferência da configuração, janela e commit exato.
+Obtenha a branch `segundo_valor_smb` do GitHub e revise seu histórico e o diff completo contra `origin/main`. Ela inclui, além do segundo valor, trabalho de carrossel, frete e integração de catálogo. O código e os ensaios estão versionados; **não houve publicação do segundo valor no banco comercial, merge em `main` nem abertura da loja comercial com os novos preços**. A aprovação do responsável para ocultar os 13 produtos sem correspondência única no CSV foi registrada no pacote. Não há aprovação para executar a publicação comercial sem nova conferência da configuração, janela e commit exato. As evidências datadas de 08 e 10/12 citam o nome anterior da branch; seus commits continuam no histórico da branch renomeada.
 
 O roteiro operacional detalhado é [ROTEIRO_PUBLICACAO_SEGUNDO_VALOR_PRODUCAO_2026-12-10.md](ROTEIRO_PUBLICACAO_SEGUNDO_VALOR_PRODUCAO_2026-12-10.md). A evidência estruturada está em [L-SEGUNDO-VALOR-PRODUCAO-PRONTIDAO-2026-12-10.json](../../trabalho_em_dupla/evidencias/L-SEGUNDO-VALOR-PRODUCAO-PRONTIDAO-2026-12-10.json). Leia também [AGENTS.md](../../AGENTS.md): `main` e o banco de origem são somente leitura nesta etapa.
 
@@ -45,7 +45,7 @@ O roteiro operacional detalhado é [ROTEIRO_PUBLICACAO_SEGUNDO_VALOR_PRODUCAO_20
 
 ```powershell
 git fetch origin
-git switch bloqueio_publicacao_smb
+git switch segundo_valor_smb
 git diff --stat origin/main...HEAD
 node --test tests/scripts/hml-preview-target.test.mjs
 npm run test:unit

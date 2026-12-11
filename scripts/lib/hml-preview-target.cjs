@@ -1,6 +1,6 @@
 const HML_HOST = 'ep-blue-feather-b6l24gbu.c-2.sa-east-1.aws.neon.tech';
 const HML_POOLER_HOST = 'ep-blue-feather-b6l24gbu-pooler.c-2.sa-east-1.aws.neon.tech';
-const HML_PREVIEW_BRANCHES = new Set(['homologacao_teste', 'bloqueio_publicacao_smb']);
+const HML_PREVIEW_BRANCHES = new Set(['homologacao_teste', 'segundo_valor_smb']);
 
 function verifyHmlPreviewTarget(env) {
   if (env.VERCEL !== '1' && !env.VERCEL_ENV) return 'LOCAL_BUILD';
