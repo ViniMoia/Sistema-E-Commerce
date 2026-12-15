@@ -10,9 +10,10 @@ export default function HomeLoading() {
     >
       <span className="sr-only">Carregando catálogo de produtos...</span>
       <div className="space-y-8 motion-safe:animate-pulse">
-        {/* Hero Painéis Carousel Skeleton (~95% da tela com altura responsiva) */}
-        <div className="w-full h-[58vh] min-h-[340px] max-h-[580px] md:h-[calc(100dvh-5rem)] md:min-h-[540px] md:max-h-[960px] rounded-2xl bg-neutral-900/80 border border-catalog-gold/20 flex flex-col justify-end p-6 md:p-10 space-y-3">
-          <div className="h-3 w-36 rounded bg-catalog-gold/25 mx-auto" />
+        {/* Hero Painéis Carousel Skeleton (largura estendida e altura reduzida pela metade) */}
+        <div className="space-y-3">
+          <div className="w-full h-[29dvh] min-h-[180px] max-h-[290px] md:h-[calc(50dvh-2.5rem)] md:min-h-[270px] md:max-h-[460px] rounded-2xl bg-neutral-900/80 border border-catalog-gold/20" />
+          <div className="h-7 w-36 rounded-full bg-neutral-900/80 border border-white/10 mx-auto" />
         </div>
 
         {/* Carousel de Marcas Skeleton */}

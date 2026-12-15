@@ -42,14 +42,16 @@ export async function getBrandsWithProductCount({
     },
   });
 
-  return brands.map((b) => ({
-    id: b.id,
-    name: b.name,
-    slug: b.slug,
-    logoUrl: b.logoUrl,
-    description: b.description,
-    productCount: b._count.products,
-  }));
+  return brands
+    .filter((b) => b._count.products > 0)
+    .map((b) => ({
+      id: b.id,
+      name: b.name,
+      slug: b.slug,
+      logoUrl: b.logoUrl,
+      description: b.description,
+      productCount: b._count.products,
+    }));
 }
 
 /**
