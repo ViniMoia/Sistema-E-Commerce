@@ -1,5 +1,7 @@
 # Publicação do segundo valor em produção — pacote para revisão
 
+**Complemento de 19/12/2026:** consultar a [preparação da reconciliação e novo ensaio](RECONCILIACAO_MIGRATIONS_SEGUNDO_VALOR_2026-12-19.md). O banco comercial foi novamente inspecionado somente em leitura e o novo ensaio no clone passou; a publicação comercial continua pendente. Os números e evidências abaixo permanecem como retrato histórico de 10/12/2026.
+
 **Estado em 10/12/2026:** preparação e ensaio concluídos; nenhuma publicação ou gravação no banco comercial. O responsável aprovou manter ocultos os 13 produtos sem correspondência única no CSV. A promoção ainda depende da configuração efetiva da Vercel e de janela autorizada. A validação visual aceita pelo responsável ocorreu em uma cópia local descartável; a Preview Vercel de homologação continua em manutenção.
 
 ## Evidência real coletada

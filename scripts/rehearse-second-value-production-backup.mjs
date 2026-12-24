@@ -8,6 +8,7 @@ import { command, provisionPostgres } from './lib/disposable-postgres.mjs';
 import { smokeRestoredApplication } from './lib/restored-application-smoke.mjs';
 import { holdUnmatchedProductionProducts } from './lib/second-value-production-visibility.mjs';
 import { SOURCE_ID, sourceUrl } from './sync-main-hml-freight-settings.mjs';
+import { reconcileMigration } from './lib/second-value-migration-plan.mjs';
 
 // Source: pinned production PostgreSQL, always read-only. Backup: encrypted
 // under the current Windows user's private profile. Restore/migrate: Docker only.
@@ -182,12 +183,7 @@ try {
     '--rolled-back', '20261004000000_commerce_contracts_expansion'], { env: pg.env, capture: true });
   evidence.stage = 'reconcile_legacy_migration_on_clone';
   const original = await fs.readFile('prisma/migrations/20261004000000_commerce_contracts_expansion/migration.sql', 'utf8');
-  let substitutions = 0;
-  const reconciled = original.replace(/ADD COLUMN(\s+)("[A-Za-z][A-Za-z0-9]*")/g, (_match, spacing, identifier) => {
-    substitutions++;
-    return `ADD COLUMN IF NOT EXISTS${spacing}${identifier}`;
-  });
-  if (substitutions !== 21) throw new Error('LEGACY_MIGRATION_RECONCILIATION_CHANGED');
+  const reconciled = reconcileMigration('20261004000000_commerce_contracts_expansion', original);
   try {
     await command('docker', ['exec', '-i', pg.name, 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
       '-U', 'postgres', '-d', pg.database], { input: reconciled, capture: true });
@@ -200,10 +196,7 @@ try {
     '--applied', '20261004000000_commerce_contracts_expansion'], { env: pg.env, capture: true });
   evidence.stage = 'reconcile_tenant_migration_on_clone';
   const tenantOriginal = await fs.readFile('prisma/migrations/20261005000000_purchase_tenant_scope/migration.sql', 'utf8');
-  const tenantReconciled = tenantOriginal.replaceAll('ADD COLUMN "lojaID" TEXT', 'ADD COLUMN IF NOT EXISTS "lojaID" TEXT');
-  if (tenantOriginal === tenantReconciled || (tenantOriginal.match(/ADD COLUMN "lojaID" TEXT/g) ?? []).length !== 2) {
-    throw new Error('TENANT_MIGRATION_RECONCILIATION_CHANGED');
-  }
+  const tenantReconciled = reconcileMigration('20261005000000_purchase_tenant_scope', tenantOriginal);
   try {
     await command('docker', ['exec', '-i', pg.name, 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
       '-U', 'postgres', '-d', pg.database], { input: tenantReconciled, capture: true });
@@ -215,9 +208,7 @@ try {
     '--applied', '20261005000000_purchase_tenant_scope'], { env: pg.env, capture: true });
   evidence.stage = 'reconcile_receipt_migration_on_clone';
   const receiptOriginal = await fs.readFile('prisma/migrations/20261005020000_order_command_receipts/migration.sql', 'utf8');
-  const receiptReconciled = receiptOriginal.replaceAll('ADD COLUMN "commandContentHash"', 'ADD COLUMN IF NOT EXISTS "commandContentHash"')
-    .replaceAll('ADD COLUMN "orderVersion"', 'ADD COLUMN IF NOT EXISTS "orderVersion"');
-  if (receiptReconciled === receiptOriginal) throw new Error('RECEIPT_MIGRATION_RECONCILIATION_CHANGED');
+  const receiptReconciled = reconcileMigration('20261005020000_order_command_receipts', receiptOriginal);
   try {
     await command('docker', ['exec', '-i', pg.name, 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
       '-U', 'postgres', '-d', pg.database], { input: receiptReconciled, capture: true });
@@ -229,8 +220,7 @@ try {
     '--applied', '20261005020000_order_command_receipts'], { env: pg.env, capture: true });
   evidence.stage = 'reconcile_catalog_version_on_clone';
   const catalogOriginal = await fs.readFile('prisma/migrations/20261005030000_catalog_revision/migration.sql', 'utf8');
-  const catalogReconciled = catalogOriginal.replace('ADD COLUMN "catalogVersion"', 'ADD COLUMN IF NOT EXISTS "catalogVersion"');
-  if (catalogReconciled === catalogOriginal) throw new Error('CATALOG_MIGRATION_RECONCILIATION_CHANGED');
+  const catalogReconciled = reconcileMigration('20261005030000_catalog_revision', catalogOriginal);
   try {
     await command('docker', ['exec', '-i', pg.name, 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
       '-U', 'postgres', '-d', pg.database], { input: catalogReconciled, capture: true });
@@ -242,13 +232,10 @@ try {
     '--applied', '20261005030000_catalog_revision'], { env: pg.env, capture: true });
   evidence.stage = 'reconcile_loyalty_migration_on_clone';
   const loyaltyOriginal = await fs.readFile('prisma/migrations/20261005050000_loyalty_lot_accounting/migration.sql', 'utf8');
-  const loyaltyMatches = loyaltyOriginal.match(/ADD COLUMN\s+"[A-Za-z][A-Za-z0-9]*"/g) ?? [];
-  if (loyaltyMatches.length !== 9) throw new Error('LOYALTY_MIGRATION_RECONCILIATION_CHANGED');
-  const loyaltyReconciled = loyaltyOriginal.replace(/ADD COLUMN(\s+)("[A-Za-z][A-Za-z0-9]*")/g,
-    (_match, spacing, identifier) => `ADD COLUMN IF NOT EXISTS${spacing}${identifier}`);
+  const loyaltyReconciled = reconcileMigration('20261005050000_loyalty_lot_accounting', loyaltyOriginal);
   try {
     await command('docker', ['exec', '-i', pg.name, 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
-      '-U', 'postgres', '-d', pg.database], { input: `BEGIN;\n${loyaltyReconciled}\nCOMMIT;`, capture: true });
+      '-U', 'postgres', '-d', pg.database], { input: loyaltyReconciled, capture: true });
   } catch (error) {
     evidence.reconciliationFailure = String(error?.message ?? 'UNKNOWN').slice(-2000);
     throw new Error('CLONE_LOYALTY_RECONCILIATION_FAILED');
@@ -257,9 +244,7 @@ try {
     '--applied', '20261005050000_loyalty_lot_accounting'], { env: pg.env, capture: true });
   evidence.stage = 'reconcile_freight_migration_on_clone';
   const freightOriginal = await fs.readFile('prisma/migrations/20261005070000_freight_authority/migration.sql', 'utf8');
-  const freightColumns = freightOriginal.match(/ADD COLUMN\s+(?=["A-Za-z])/g) ?? [];
-  if (freightColumns.length !== 7) throw new Error('FREIGHT_MIGRATION_RECONCILIATION_CHANGED');
-  const freightReconciled = freightOriginal.replace(/ADD COLUMN(\s+)(?=["A-Za-z])/g, 'ADD COLUMN IF NOT EXISTS$1');
+  const freightReconciled = reconcileMigration('20261005070000_freight_authority', freightOriginal);
   try {
     await command('docker', ['exec', '-i', pg.name, 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
       '-U', 'postgres', '-d', pg.database], { input: freightReconciled, capture: true });
@@ -272,9 +257,7 @@ try {
     '--applied', '20261005070000_freight_authority'], { env: pg.env, capture: true });
   evidence.stage = 'reconcile_payment_plan_on_clone';
   const paymentOriginal = await fs.readFile('prisma/migrations/20261005080000_payment_plan_authority/migration.sql', 'utf8');
-  const paymentColumns = paymentOriginal.match(/ADD COLUMN\s+(?=["A-Za-z])/g) ?? [];
-  if (paymentColumns.length !== 9) throw new Error('PAYMENT_MIGRATION_RECONCILIATION_CHANGED');
-  const paymentReconciled = paymentOriginal.replace(/ADD COLUMN(\s+)(?=["A-Za-z])/g, 'ADD COLUMN IF NOT EXISTS$1');
+  const paymentReconciled = reconcileMigration('20261005080000_payment_plan_authority', paymentOriginal);
   try {
     await command('docker', ['exec', '-i', pg.name, 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
       '-U', 'postgres', '-d', pg.database], { input: paymentReconciled, capture: true });
@@ -286,12 +269,10 @@ try {
     '--applied', '20261005080000_payment_plan_authority'], { env: pg.env, capture: true });
   evidence.stage = 'reconcile_checkout_authority_on_clone';
   const checkoutOriginal = await fs.readFile('prisma/migrations/20261005090000_checkout_intent_authority/migration.sql', 'utf8');
-  const checkoutColumns = checkoutOriginal.match(/ADD COLUMN\s+(?=["A-Za-z])/g) ?? [];
-  if (checkoutColumns.length !== 3) throw new Error('CHECKOUT_MIGRATION_RECONCILIATION_CHANGED');
-  const checkoutReconciled = checkoutOriginal.replace(/ADD COLUMN(\s+)(?=["A-Za-z])/g, 'ADD COLUMN IF NOT EXISTS$1');
+  const checkoutReconciled = reconcileMigration('20261005090000_checkout_intent_authority', checkoutOriginal);
   try {
     await command('docker', ['exec', '-i', pg.name, 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
-      '-U', 'postgres', '-d', pg.database], { input: `BEGIN;\n${checkoutReconciled}\nCOMMIT;`, capture: true });
+      '-U', 'postgres', '-d', pg.database], { input: checkoutReconciled, capture: true });
   } catch (error) {
     evidence.reconciliationFailure = String(error?.message ?? 'UNKNOWN').slice(-2000);
     throw new Error('CLONE_CHECKOUT_RECONCILIATION_FAILED');
